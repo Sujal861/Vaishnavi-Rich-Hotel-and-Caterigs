@@ -1,0 +1,8 @@
+.claude/
+.freebuff/
+.cloud-attachments/
+agent/
+*.log
+.DS_Store
+Thumbs.db
+node_modules/
