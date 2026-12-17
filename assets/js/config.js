@@ -28,6 +28,6 @@ window.VAISHNAVI_CONFIG = {
   web3formsAccessKey: "1dc1aeae-774f-4ff9-9ca7-9cbe6792284d",
   dailySpecial: { rice: "", evening: "" },
   lastUpdated: "",
-  cateringPricePerGuest: "",
+  cateringPricePerGuest: "180",
   analyticsCode: ""
 };

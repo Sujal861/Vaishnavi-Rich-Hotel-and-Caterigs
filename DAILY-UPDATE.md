@@ -33,6 +33,13 @@ dailySpecial: { rice: "", evening: "Mirchi bajji" }
 3. Save the file. The footer will show the date.
 4. Update it whenever you change the menu or prices.
 
+## Prices
+
+1. Menu prices are in `index.html` inside each menu card.
+2. Catering base price is in `assets/js/config.js` as `cateringPricePerGuest`.
+3. Change the number and save the file. The estimate on the enquiry form will update.
+4. Tell the customer the final price can be negotiated on the call.
+
 ## Weekly check
 
 1. Check phone, email, address, and hours in `assets/js/config.js`.

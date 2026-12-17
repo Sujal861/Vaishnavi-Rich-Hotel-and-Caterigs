@@ -2813,3 +2813,11 @@ h2 em {
     text-decoration: none;
   }
 }
+
+/* ---------- Menu price ---------- */
+.menu-card__price {
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--accent);
+  margin-left: auto;
+}
