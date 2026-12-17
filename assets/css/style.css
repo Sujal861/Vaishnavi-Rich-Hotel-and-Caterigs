@@ -2794,3 +2794,22 @@ h2 em {
     opacity: 1;
   }
 }
+
+/* ---------- Print ---------- */
+@media print {
+  header, .mobile-action-bar, .nav-toggle, .gallery__btn, .orbit__react, #printMenu {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    color: #000;
+    padding-bottom: 0;
+  }
+  .section {
+    padding: 12px 0;
+  }
+  a {
+    color: #000;
+    text-decoration: none;
+  }
+}

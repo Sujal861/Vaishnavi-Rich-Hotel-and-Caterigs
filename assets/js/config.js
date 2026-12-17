@@ -27,5 +27,7 @@ window.VAISHNAVI_CONFIG = {
   mapsUrl: "https://www.google.com/maps?q=15.141938,76.931516",
   web3formsAccessKey: "1dc1aeae-774f-4ff9-9ca7-9cbe6792284d",
   dailySpecial: { rice: "", evening: "" },
+  lastUpdated: "",
+  cateringPricePerGuest: "",
   analyticsCode: ""
 };

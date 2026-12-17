@@ -26,11 +26,19 @@ dailySpecial: { rice: "", evening: "Mirchi bajji" }
 6. Refresh the website and check the menu section. It should show a line such as "Today's Rice special: Lemon rice. Evening special: Mysore bonda."
 7. Clear the fields when the special is no longer available.
 
+## Last updated date
+
+1. Open `assets/js/config.js`.
+2. Set `lastUpdated` to today's date, for example `"17 December 2026"`.
+3. Save the file. The footer will show the date.
+4. Update it whenever you change the menu or prices.
+
 ## Weekly check
 
 1. Check phone, email, address, and hours in `assets/js/config.js`.
 2. Check that the "Get directions" link opens the correct Google Maps listing.
 3. Send one test catering enquiry from the website and confirm it reaches the business email.
+4. If WhatsApp is used, set `whatsappNumber` in `assets/js/config.js` and test the WhatsApp link.
 4. Check the photo credits page after adding or changing photos.
 5. Check the terms and privacy pages before publishing any change to the form or analytics.
 

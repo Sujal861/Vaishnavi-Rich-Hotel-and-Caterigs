@@ -517,6 +517,24 @@
       });
     }
 
+    if (whatsappDigits) {
+      $$('[data-contact="whatsappLink"]').forEach(function (link) {
+        link.textContent = '+' + whatsappDigits;
+        link.href = 'https://wa.me/' + whatsappDigits;
+        link.target = '_blank';
+        link.rel = 'noopener';
+      });
+      $$('[data-contact="whatsappWrap"]').forEach(function (el) {
+        el.hidden = false;
+      });
+    }
+
+    var lastUpdated = $('#lastUpdated');
+    if (lastUpdated && clean(config.lastUpdated)) {
+      lastUpdated.textContent = 'Menu last updated: ' + clean(config.lastUpdated) + '.';
+      lastUpdated.hidden = false;
+    }
+
     var submitLabel = $('#enquirySubmitLabel');
     var note = $('#formNote');
     var hasEndpoint = Boolean(clean(config.web3formsAccessKey));
@@ -547,6 +565,32 @@
   }
 
   applyConfig();
+
+  var guestsField = $('#guests');
+  var costEstimate = $('#costEstimate');
+  function updateCostEstimate() {
+    if (!costEstimate) return;
+    var price = Number(config.cateringPricePerGuest);
+    var guests = guestsField ? Number(guestsField.value) : 0;
+    if (!price || !guests) {
+      costEstimate.hidden = true;
+      return;
+    }
+    var total = price * guests;
+    costEstimate.textContent = 'Estimated catering cost: about Rs. ' + total.toLocaleString('en-IN') + ' (final quote may vary).';
+    costEstimate.hidden = false;
+  }
+  if (guestsField) guestsField.addEventListener('input', updateCostEstimate);
+  updateCostEstimate();
+
+  var printMenu = $('#printMenu');
+  if (printMenu) printMenu.addEventListener('click', function () { window.print(); });
+
+  var siteQr = $('#siteQr');
+  if (siteQr) {
+    siteQr.src = 'https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=' + encodeURIComponent(window.location.href);
+    siteQr.hidden = false;
+  }
 
   /* ---------- Analytics (optional, cookie-free) ---------- */
   function trackEvent(name) {
@@ -620,6 +664,7 @@
     var dateLabel = formatDate($('#eventDate').value);
     var guests = clean($('#guests').value);
     var venue = clean($('#venue').value);
+    var callbackTime = clean($('#callbackTime').value);
     var message = clean($('#message').value);
     var brand = config.brandName || 'Vaishnavi Rich Hotel and Caterings';
 
@@ -634,6 +679,7 @@
     ];
 
     if (venue) lines.push('Venue / area: ' + venue);
+    if (callbackTime) lines.push('Preferred callback time: ' + callbackTime);
     if (message) lines.push('Details: ' + message);
 
     return {

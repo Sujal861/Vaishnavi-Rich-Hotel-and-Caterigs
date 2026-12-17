@@ -6,6 +6,14 @@
   <title>Vaishnavi Rich Hotel and Caterings | Pure Veg South Indian Food in Ballari</title>
   <meta name="description" content="Pure veg South Indian food in Ballari. Idli, dosa and paddu in the morning, full meals at noon, and bondas and mirchis in the evening. Catering for weddings, poojas, birthdays and office lunches.">
   <meta name="theme-color" content="#F4F0E7">
+  <link rel="canonical" href="https://sujal861.github.io/Vaishnavi-Rich-Hotel-and-Caterigs/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Vaishnavi Rich Hotel and Caterings | Pure Veg South Indian Food in Ballari">
+  <meta property="og:description" content="Pure veg South Indian food in Ballari. Idli, dosa and paddu in the morning, full meals at noon, and bondas and mirchis in the evening. Catering for weddings, poojas, birthdays and office lunches.">
+  <meta property="og:image" content="assets/images/hero.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Vaishnavi Rich Hotel and Caterings | Pure Veg South Indian Food in Ballari">
+  <meta name="twitter:description" content="Pure veg South Indian food in Ballari. Idli, dosa and paddu in the morning, full meals at noon, and bondas and mirchis in the evening. Catering for weddings, poojas, birthdays and office lunches.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preload" as="image" href="assets/images/hero.webp" fetchpriority="high">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -630,6 +638,15 @@
               <p class="field__error" id="guestsError" hidden></p>
             </div>
             <div class="field">
+              <label for="callbackTime">Preferred callback time <span>Optional</span></label>
+              <select id="callbackTime" name="callbackTime">
+                <option value="">No preference</option>
+                <option>Morning (8 am to 11 am)</option>
+                <option>Afternoon (12 pm to 3 pm)</option>
+                <option>Evening (4 pm to 6 pm)</option>
+              </select>
+            </div>
+            <div class="field">
               <label for="venue">Venue or area <span>Optional</span></label>
               <input id="venue" name="venue" type="text" placeholder="e.g. Ballari, home function" maxlength="120">
             </div>
@@ -640,6 +657,7 @@
           </div>
 
           <button class="btn btn--primary btn--wide enquiry-form__submit" id="enquirySubmit" type="submit"><span id="enquirySubmitLabel">Prepare my enquiry</span></button>
+          <p class="form-note" id="costEstimate" hidden></p>
           <p class="form-note" id="formNote">We send these details to our email. No payment now.</p>
           <p class="form-legal">See our <a href="terms.html">Terms of Service</a> and <a href="privacy.html">Privacy Policy</a>.</p>
 
@@ -673,6 +691,7 @@
             <a href="#menu" class="btn btn--primary">See today's menu</a>
             <a href="#enquiry" class="btn btn--ghost">Plan catering</a>
             <a class="btn btn--ghost" data-contact="directions" target="_blank" rel="noopener" hidden>Get directions</a>
+            <button class="btn btn--ghost" type="button" id="printMenu">Print menu</button>
           </div>
 
           <div class="visit__details">
@@ -691,6 +710,10 @@
             <div class="visit__detail" data-contact="emailWrap" hidden>
               <span>Email</span>
               <strong><a data-contact="emailLink"></a></strong>
+            </div>
+            <div class="visit__detail" data-contact="whatsappWrap" hidden>
+              <span>WhatsApp</span>
+              <strong><a data-contact="whatsappLink"></a></strong>
             </div>
             <div class="visit__detail visit__detail--wide" data-contact="addressWrap" hidden>
               <span>Find us</span>
@@ -761,6 +784,7 @@
             Open in Google Maps
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 10h12M10.5 5l5 5-5 5"/></svg>
           </a>
+          <img id="siteQr" src="" alt="QR code to open this page" width="96" height="96" loading="lazy" decoding="async" hidden>
         </div>
       </div>
     </section>
@@ -815,6 +839,7 @@
 
       <div class="footer__bottom">
         <p>&copy; <span id="year">2026</span> Vaishnavi Rich Hotel and Caterings.</p>
+        <p id="lastUpdated" hidden></p>
         <div class="footer__links">
           <a href="terms.html">Terms of Service</a>
           <a href="privacy.html">Privacy Policy</a>
