@@ -40,6 +40,13 @@ dailySpecial: { rice: "", evening: "Mirchi bajji" }
 3. Change the number and save the file. The estimate on the enquiry form will update.
 4. Tell the customer the final price can be negotiated on the call.
 
+## Analytics
+
+1. Page views and button clicks are counted by Vercel Web Analytics.
+2. This works only on the Vercel site, not on a local preview.
+3. Open the Vercel project, go to Analytics, and click Enable if it is off.
+4. If no data shows after 30 seconds, check for content blockers and visit another page.
+
 ## Weekly check
 
 1. Check phone, email, address, and hours in `assets/js/config.js`.

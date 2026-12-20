@@ -592,22 +592,12 @@
     siteQr.hidden = false;
   }
 
-  /* ---------- Analytics (optional, cookie-free) ---------- */
+  /* ---------- Analytics (Vercel Web Analytics, cookie-free) ---------- */
   function trackEvent(name) {
-    if (window.goatcounter && typeof window.goatcounter.count === 'function') {
-      window.goatcounter.count({ path: name, title: name, event: true });
+    if (typeof window.va === 'function') {
+      window.va('event', { name: name });
     }
   }
-
-  (function initAnalytics() {
-    var code = clean(config.analyticsCode);
-    if (!code) return;
-    var script = document.createElement('script');
-    script.async = true;
-    script.src = 'https://gc.zgo.at/count.js';
-    script.setAttribute('data-goatcounter', 'https://' + code + '.goatcounter.com/count');
-    document.head.appendChild(script);
-  })();
 
   [['phoneLink', 'click-phone'], ['emailLink', 'click-email'], ['directions', 'click-directions']].forEach(function (pair) {
     $$('[data-contact="' + pair[0] + '"]').forEach(function (el) {

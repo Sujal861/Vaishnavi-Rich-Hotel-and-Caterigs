@@ -67,7 +67,7 @@
 
       <section class="legal-section">
         <h2>4. Information collected automatically</h2>
-        <p>The site has no user accounts and no mailing list. When analytics is turned on, the site uses GoatCounter to count page views and clicks on key buttons. GoatCounter does not use cookies or collect personal details, and analytics stays off until a GoatCounter code is set in the site settings. The site loads font files from Google Fonts, so Google may receive your IP address and browser details when a page loads.</p>
+        <p>The site has no user accounts and no mailing list. The site is hosted on Vercel, and Vercel Web Analytics counts page views and clicks on key buttons. Vercel Web Analytics does not use cookies or collect personal details. The site loads font files from Google Fonts, so Google may receive your IP address and browser details when a page loads.</p>
         <p>The site does not load Google Maps automatically. The map and directions open only when you click a link.</p>
         <p><strong>Draft:</strong> confirm the hosting provider, server logs and log retention once the site is hosted.</p>
       </section>
@@ -102,7 +102,7 @@
           <li>Legal business name and registration details</li>
           <li>Hosting provider and server log retention</li>
           <li>Retention period for email enquiries</li>
-          <li>Analytics provider details if GoatCounter is turned on</li>
+          <li>Vercel hosting, analytics details and data retention period</li>
           <li>Privacy law notices that apply to the business</li>
           <li>Grievance officer and request process if required</li>
           <li>Effective date of the final policy</li>
@@ -115,5 +115,11 @@
       </div>
     </div>
   </main>
+  <!-- Vercel Web Analytics -->
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
+
 </body>
 </html>

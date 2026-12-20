@@ -14,8 +14,6 @@
                     above. Leave empty to open the visitor's email app.
    dailySpecial   : today's rice and evening specials. Leave a field empty
                     to hide it. Example: { rice: "Lemon rice", evening: "Mysore bonda" }
-   analyticsCode  : GoatCounter site code. Example: "vaishnavirich".
-                    Leave empty to keep analytics off.
    ------------------------------------------------------------------ */
 window.VAISHNAVI_CONFIG = {
   brandName: "Vaishnavi Rich Hotel and Caterings",
@@ -28,6 +26,5 @@ window.VAISHNAVI_CONFIG = {
   web3formsAccessKey: "1dc1aeae-774f-4ff9-9ca7-9cbe6792284d",
   dailySpecial: { rice: "", evening: "" },
   lastUpdated: "",
-  cateringPricePerGuest: "180",
-  analyticsCode: ""
+  cateringPricePerGuest: "180"
 };
