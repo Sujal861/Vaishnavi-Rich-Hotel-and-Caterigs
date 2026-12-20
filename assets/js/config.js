@@ -29,15 +29,15 @@ window.VAISHNAVI_CONFIG = {
   phone: "+91 8217856522",
   email: "sujalguptab0@gmail.com",
   address: "4WRJ+QJC, KC Rd, Agadi Mareppa Compound, Old Katte Gudda, Cowl Bazaar, Ballari, Karnataka 583101",
-  hours: "Monday to Saturday: 8 am to 5 pm. Sunday: 9 am to 11 am.",
+  hours: "Monday to Saturday: 8 am to 9 pm. Sunday: 9 am to 9 pm.",
   hoursSchedule: {
-    mon: { open: "08:00", close: "17:00" },
-    tue: { open: "08:00", close: "17:00" },
-    wed: { open: "08:00", close: "17:00" },
-    thu: { open: "08:00", close: "17:00" },
-    fri: { open: "08:00", close: "17:00" },
-    sat: { open: "08:00", close: "17:00" },
-    sun: { open: "09:00", close: "11:00" }
+    mon: { open: "08:00", close: "21:00" },
+    tue: { open: "08:00", close: "21:00" },
+    wed: { open: "08:00", close: "21:00" },
+    thu: { open: "08:00", close: "21:00" },
+    fri: { open: "08:00", close: "21:00" },
+    sat: { open: "08:00", close: "21:00" },
+    sun: { open: "09:00", close: "21:00" }
   },
   holidayHours: [],
   mapsUrl: "https://www.google.com/maps?q=15.141938,76.931516",
