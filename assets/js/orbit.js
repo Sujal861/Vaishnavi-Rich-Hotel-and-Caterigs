@@ -167,6 +167,32 @@
     }
   ];
 
+  var IMAGE_WIDTHS = {
+    'assets/images/idli.webp': 1400,
+    'assets/images/dosa.webp': 1280,
+    'assets/images/paddu.webp': 1050,
+    'assets/images/meals.webp': 1280,
+    'assets/images/holige.webp': 1400,
+    'assets/images/ragi-mudde.webp': 900,
+    'assets/images/bread-bonda.webp': 1400,
+    'assets/images/cut-mirchi.webp': 1280
+  };
+
+  function variantSrc(src, width) {
+    return src.replace(/\.webp$/, '-' + width + '.webp');
+  }
+
+  function buildSrcSet(src) {
+    var max = IMAGE_WIDTHS[src];
+    if (!max) return '';
+    var items = [];
+    [160, 480, 800, 1200].forEach(function (width) {
+      if (width < max) items.push(variantSrc(src, width) + ' ' + width + 'w');
+    });
+    items.push(src + ' ' + max + 'w');
+    return items.join(', ');
+  }
+
   var n = DISHES.length;
   var loop = true;
   var steps = scrollSteps(n, loop);
@@ -253,7 +279,7 @@
   function buildPlates() {
     return DISHES.map(function (d, i) {
       return '<div class="orbit__plate" data-orbit-plate="' + i + '" aria-hidden="true">' +
-        '<img src="' + d.image + '" alt="' + escapeHtml(d.alt || d.title + ' ' + d.subtitle) + '" width="300" height="300" loading="lazy" decoding="async" draggable="false">' +
+        '<img src="' + variantSrc(d.image, 480) + '" srcset="' + buildSrcSet(d.image) + '" sizes="300px" alt="' + escapeHtml(d.alt || d.title + ' ' + d.subtitle) + '" width="300" height="300" loading="lazy" decoding="async" draggable="false">' +
         '</div>';
     }).join('');
   }
@@ -318,7 +344,7 @@
     return DISHES.map(function (d, i) {
       return '<div class="orbit__th">' +
         '<button type="button" class="orbit__th-btn" data-orbit-go="' + i + '" aria-current="false">' +
-          '<img src="' + d.image + '" alt="' + escapeHtml(d.alt || d.title + ' ' + d.subtitle) + '" width="56" height="56" loading="lazy" decoding="async" draggable="false">' +
+          '<img src="' + variantSrc(d.image, 160) + '" alt="' + escapeHtml(d.alt || d.title + ' ' + d.subtitle) + '" width="56" height="56" loading="lazy" decoding="async" draggable="false">' +
           '<span>' + escapeHtml(d.label || d.title + ' ' + d.subtitle) + '</span>' +
         '</button>' +
         '</div>';
@@ -328,7 +354,7 @@
   root.innerHTML =
     '<div class="orbit__track" data-orbit-track>' +
       '<div class="orbit__stage" data-orbit-stage tabindex="0" role="region" aria-roledescription="carousel" aria-label="Catering dishes">' +
-        '<img class="orbit__backdrop" src="assets/images/feast.webp" alt="" width="1400" height="1050" loading="lazy" decoding="async">' +
+        '<img class="orbit__backdrop" src="assets/images/feast-480.webp" alt="" width="1400" height="1050" loading="lazy" decoding="async">' +
         '<div class="orbit__wash" aria-hidden="true"></div>' +
         '<div class="orbit__canvas">' +
           '<svg class="orbit__arc" viewBox="0 0 960 560" aria-hidden="true"><path data-orbit-arc style="opacity:.34"></path></svg>' +

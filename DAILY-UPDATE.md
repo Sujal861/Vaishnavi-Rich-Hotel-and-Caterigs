@@ -47,6 +47,25 @@ dailySpecial: { rice: "", evening: "Mirchi bajji" }
 3. Open the Vercel project, go to Analytics, and click Enable if it is off.
 4. If no data shows after 30 seconds, check for content blockers and visit another page.
 
+## Hours and holiday hours
+
+1. Open `assets/js/config.js`.
+2. Check `hours`, `hoursSchedule`, and `holidayHours`.
+3. `hours` is the text shown in the Visit section.
+4. `hoursSchedule` sets the Open now and Closed now status. Use 24-hour times.
+5. Add a closed day to `holidayHours` as `{ date: "2027-01-01", label: "New Year", closed: true }`.
+6. Add special hours as `{ date: "2027-01-01", label: "New Year", open: "08:00", close: "13:00" }`.
+7. Update the opening hours in the page data in `index.html` too. Search for `openingHoursSpecification`.
+8. Keep the same hours on the Google listing.
+
+## Google reviews
+
+1. Set `googleReviewsUrl` in `assets/js/config.js` to the Google listing link.
+2. To show review quotes on the site, copy real reviews from Google into `googleReviews`.
+3. Use the form `{ quote: "Review text", author: "Name" }`.
+4. Leave `googleReviews` empty to show only the Google link.
+5. Do not write or edit reviews yourself.
+
 ## Weekly check
 
 1. Check phone, email, address, and hours in `assets/js/config.js`.

@@ -462,6 +462,159 @@
 
   initGallery();
 
+  /* ---------- Open now status ---------- */
+  var DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+  function pad2(value) {
+    return String(value).padStart(2, '0');
+  }
+
+  function parseClock(value) {
+    var match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(clean(value));
+    if (!match) return null;
+    return Number(match[1]) * 60 + Number(match[2]);
+  }
+
+  function formatClock(minutes) {
+    var hours24 = Math.floor(minutes / 60);
+    var mins = minutes % 60;
+    var suffix = hours24 >= 12 ? 'pm' : 'am';
+    var hours12 = hours24 % 12 || 12;
+    return hours12 + (mins ? ':' + pad2(mins) : '') + ' ' + suffix;
+  }
+
+  function indiaNow() {
+    var date = new Date();
+    try {
+      var formatter = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23'
+      });
+      var parts = {};
+      formatter.formatToParts(date).forEach(function (part) {
+        parts[part.type] = part.value;
+      });
+      var year = Number(parts.year);
+      var month = Number(parts.month);
+      var day = Number(parts.day);
+      var hour = Number(parts.hour) % 24;
+      var minute = Number(parts.minute);
+      if ([year, month, day, hour, minute].every(function (value) { return isFinite(value); })) {
+        return {
+          year: year,
+          month: month,
+          day: day,
+          dayIndex: new Date(Date.UTC(year, month - 1, day)).getUTCDay(),
+          minutes: hour * 60 + minute,
+          dateKey: year + '-' + pad2(month) + '-' + pad2(day)
+        };
+      }
+    } catch (error) { /* fall back to visitor time */ }
+    var local = new Date();
+    return {
+      year: local.getFullYear(),
+      month: local.getMonth() + 1,
+      day: local.getDate(),
+      dayIndex: local.getDay(),
+      minutes: local.getHours() * 60 + local.getMinutes(),
+      dateKey: local.getFullYear() + '-' + pad2(local.getMonth() + 1) + '-' + pad2(local.getDate())
+    };
+  }
+
+  function dayWindow(dateKey, dayIndex) {
+    var holidays = Array.isArray(config.holidayHours) ? config.holidayHours : [];
+    var holiday = null;
+    holidays.forEach(function (item) {
+      if (item && clean(item.date) === dateKey) holiday = item;
+    });
+
+    var label = '';
+    var entry = null;
+
+    if (holiday) {
+      label = clean(holiday.label) || 'Holiday';
+      if (holiday.closed) return { closed: true, label: label };
+      if (clean(holiday.open) && clean(holiday.close)) {
+        entry = { open: holiday.open, close: holiday.close };
+      } else {
+        return { closed: true, label: label };
+      }
+    } else {
+      var schedule = config.hoursSchedule && typeof config.hoursSchedule === 'object' ? config.hoursSchedule : {};
+      entry = schedule[DAY_KEYS[dayIndex]];
+    }
+
+    if (!entry) return null;
+    var open = parseClock(entry.open);
+    var close = parseClock(entry.close);
+    if (open === null || close === null || close <= open) return null;
+    return { open: open, close: close, label: label };
+  }
+
+  function nextOpenText(now) {
+    for (var offset = 1; offset <= 7; offset += 1) {
+      var future = new Date(Date.UTC(now.year, now.month - 1, now.day + offset));
+      var dayIndex = future.getUTCDay();
+      var key = future.getUTCFullYear() + '-' + pad2(future.getUTCMonth() + 1) + '-' + pad2(future.getUTCDate());
+      var slot = dayWindow(key, dayIndex);
+      if (!slot || slot.closed) continue;
+      var dayLabel = offset === 1 ? 'tomorrow' : DAY_NAMES[dayIndex];
+      return 'opens ' + dayLabel + ' at ' + formatClock(slot.open);
+    }
+    return '';
+  }
+
+  function computeOpenStatus() {
+    if (!config.hoursSchedule || typeof config.hoursSchedule !== 'object') return null;
+    var now = indiaNow();
+    var today = dayWindow(now.dateKey, now.dayIndex);
+    if (!today) return null;
+
+    var note = today.label ? 'Holiday hours: ' + today.label : '';
+
+    if (today.closed) {
+      return { open: false, short: 'Closed now', full: 'Closed today', note: note };
+    }
+    if (now.minutes < today.open) {
+      return { open: false, short: 'Closed now', full: 'Closed · opens at ' + formatClock(today.open), note: note };
+    }
+    if (now.minutes < today.close) {
+      return { open: true, short: 'Open now', full: 'Open now · closes at ' + formatClock(today.close), note: note };
+    }
+    var next = nextOpenText(now);
+    return { open: false, short: 'Closed now', full: 'Closed · ' + (next || 'opens soon'), note: note };
+  }
+
+  function updateOpenStatus() {
+    var status = computeOpenStatus();
+    var elements = $$('[data-open-status]');
+    if (!status) {
+      elements.forEach(function (el) { el.hidden = true; });
+      $$('[data-open-status-note]').forEach(function (el) { el.hidden = true; });
+      return;
+    }
+
+    elements.forEach(function (el) {
+      var textEl = $('[data-open-status-text]', el);
+      var isShort = el.getAttribute('data-open-status') === 'short';
+      if (textEl) textEl.textContent = isShort ? status.short : status.full;
+      el.classList.toggle('is-open', status.open);
+      el.classList.toggle('is-closed', !status.open);
+      el.hidden = false;
+    });
+
+    $$('[data-open-status-note]').forEach(function (el) {
+      el.textContent = status.note || '';
+      el.hidden = !status.note;
+    });
+  }
+
   /* ---------- Contact details from config.js ---------- */
   function digitsOnly(value) {
     return String(value || '').replace(/\D/g, '');
@@ -508,6 +661,38 @@
       $$('[data-contact="hoursWrap"]').forEach(function (el) {
         el.hidden = false;
       });
+    }
+
+    var reviewsUrl = clean(config.googleReviewsUrl);
+    if (reviewsUrl) {
+      $$('[data-contact="reviewsLink"]').forEach(function (link) {
+        link.href = reviewsUrl;
+      });
+      $$('[data-contact="reviewsWrap"]').forEach(function (el) {
+        el.hidden = false;
+      });
+    }
+
+    var reviews = Array.isArray(config.googleReviews) ? config.googleReviews.filter(function (review) {
+      return review && clean(review.quote);
+    }) : [];
+    var reviewList = $('#reviewList');
+    if (reviewList && reviews.length) {
+      reviewList.textContent = '';
+      reviews.forEach(function (review) {
+        var figure = document.createElement('figure');
+        figure.className = 'visit__review';
+        var quote = document.createElement('blockquote');
+        quote.textContent = clean(review.quote);
+        var caption = document.createElement('figcaption');
+        var author = clean(review.author);
+        var source = clean(review.source) || 'Google';
+        caption.textContent = author ? author + ' · ' + source : source;
+        figure.appendChild(quote);
+        figure.appendChild(caption);
+        reviewList.appendChild(figure);
+      });
+      reviewList.hidden = false;
     }
 
     if (config.mapsUrl) {
@@ -565,6 +750,8 @@
   }
 
   applyConfig();
+  updateOpenStatus();
+  window.setInterval(updateOpenStatus, 60000);
 
   var guestsField = $('#guests');
   var costEstimate = $('#costEstimate');
@@ -599,7 +786,7 @@
     }
   }
 
-  [['phoneLink', 'click-phone'], ['emailLink', 'click-email'], ['directions', 'click-directions']].forEach(function (pair) {
+  [['phoneLink', 'click-phone'], ['emailLink', 'click-email'], ['directions', 'click-directions'], ['reviewsLink', 'click-reviews']].forEach(function (pair) {
     $$('[data-contact="' + pair[0] + '"]').forEach(function (el) {
       el.addEventListener('click', function () {
         trackEvent(pair[1]);
