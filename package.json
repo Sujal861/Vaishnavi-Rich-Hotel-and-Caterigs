@@ -1,0 +1,31 @@
+{
+  "name": "vaishnavi-rich-hotel-and-caterings",
+  "version": "1.0.0",
+  "description": "A static website for Vaishnavi Rich Hotel and Caterings, Ballari, Karnataka, India.",
+  "type": "module",
+  "scripts": {
+    "dev": "python -m http.server 4173 --bind 127.0.0.1",
+    "preview": "python -m http.server 4173 --bind 127.0.0.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sujal861/Vaishnavi-Rich-Hotel-and-Caterigs.git"
+  },
+  "keywords": [
+    "restaurant",
+    "hotel",
+    "catering",
+    "south-indian",
+    "vegetarian",
+    "ballari"
+  ],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Sujal861/Vaishnavi-Rich-Hotel-and-Caterigs/issues"
+  },
+  "homepage": "https://github.com/Sujal861/Vaishnavi-Rich-Hotel-and-Caterigs#readme",
+  "dependencies": {
+    "@vercel/analytics": "^2.0.1"
+  }
+}
