@@ -1,12 +1,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type {
+  BusinessStatus,
   CounterConfig,
   OwnerSettings,
   OwnerSettingsResult,
-  RedeemResult,
-  StampResult,
-  StampState,
 } from "./types";
 import type { StampStore } from "./store";
 
@@ -28,14 +26,6 @@ async function getDb(): Promise<PGliteDb> {
     dbPromise = (async () => {
       const { PGlite } = await import("@electric-sql/pglite");
       const db = new PGlite() as unknown as PGliteDb;
-      await db.exec(`
-        create schema if not exists auth;
-        create table if not exists auth.users (
-          id uuid primary key,
-          email text,
-          raw_user_meta_data jsonb
-        );
-      `);
       const schemaPath = path.join(process.cwd(), "supabase", "schema.sql");
       await db.exec(readFileSync(schemaPath, "utf8"));
       return db;
@@ -55,16 +45,26 @@ async function call<T>(sql: string, params: unknown[] = []): Promise<T> {
 }
 
 class PGliteStore implements StampStore {
-  getState(userId: string, nowIso: string): Promise<StampState> {
-    return call<StampState>("select public.app_state($1, $2) as r", [userId, nowIso]);
+  businessStatus(nowIso: string): Promise<BusinessStatus> {
+    return call<BusinessStatus>("select public.app_business_status($1::timestamptz) as r", [nowIso]);
   }
 
-  recordStamp(userId: string, nowIso: string): Promise<StampResult> {
-    return call<StampResult>("select public.app_record_stamp($1, $2) as r", [userId, nowIso]);
+  claimStampDay(userKey: string, dateIst: string): Promise<boolean> {
+    return call<boolean>("select public.app_claim_stamp_day($1::text, $2::date) as r", [
+      userKey,
+      dateIst,
+    ]);
   }
 
-  redeem(userId: string, code: string | null, nowIso: string): Promise<RedeemResult> {
-    return call<RedeemResult>("select public.app_redeem($1, $2, $3) as r", [userId, code, nowIso]);
+  lastStampDate(userKey: string): Promise<string> {
+    return call<string>("select public.app_last_stamp_date($1::text) as r", [userKey]);
+  }
+
+  claimReward(hash: string, nowIso: string): Promise<boolean> {
+    return call<boolean>("select public.app_claim_reward($1::text, $2::timestamptz) as r", [
+      hash,
+      nowIso,
+    ]);
   }
 
   getCounterConfig(): Promise<CounterConfig> {
@@ -107,16 +107,6 @@ class PGliteStore implements StampStore {
 
   ownerDeleteHoliday(date: string): Promise<OwnerSettingsResult> {
     return call<OwnerSettingsResult>("select public.app_owner_delete_holiday($1) as r", [date]);
-  }
-
-  async ensureUser(user: { id: string; email: string; name: string }): Promise<void> {
-    const db = await getDb();
-    await db.query(
-      `insert into auth.users (id, email, raw_user_meta_data)
-       values ($1, $2, $3::jsonb)
-       on conflict (id) do update set email = excluded.email, raw_user_meta_data = excluded.raw_user_meta_data`,
-      [user.id, user.email, JSON.stringify({ full_name: user.name })],
-    );
   }
 }
 

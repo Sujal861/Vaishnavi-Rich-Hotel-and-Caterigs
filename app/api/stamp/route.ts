@@ -1,23 +1,32 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
+import { newCard, userDayKey, verifyCard } from "@/lib/card";
 import { getNow } from "@/lib/clock";
 import { verifyQrToken } from "@/lib/qr";
+import {
+  expiredCardState,
+  loadCardState,
+  recordStamp,
+  type CardPayload,
+} from "@/lib/stamp-service";
 import { ConfigError, getStore, isTestMode } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 /**
- * One call handles every visit to /stamp:
- * - no token: returns the customer's current card state
- * - valid token: prints one stamp (rules enforced on the server)
- * - old or wrong token: returns qr_expired
+ * One call handles every visit to /stamp. The card itself lives on the
+ * customer's phone in a signed token (sent as `card`), so the database keeps
+ * no card or personal data.
+ * - no QR token: returns the customer's card state
+ * - valid QR token: prints one stamp (rules checked on the server)
+ * - old or wrong QR token: returns qr_expired
  * - not signed in: returns 401 with the Google sign-in link
  */
 export async function POST(request: Request) {
-  let body: { token?: unknown } = {};
+  let body: { token?: unknown; card?: unknown } = {};
   try {
-    body = (await request.json()) as { token?: unknown };
+    body = (await request.json()) as { token?: unknown; card?: unknown };
   } catch {
     body = {};
   }
@@ -26,6 +35,7 @@ export async function POST(request: Request) {
     typeof body?.token === "string" && body.token.trim()
       ? body.token.trim().slice(0, 200)
       : null;
+  const cardInput = typeof body?.card === "string" ? body.card.slice(0, 4000) : null;
 
   const cookieStore = await cookies();
   const pendingToken = cookieStore.get("pending_scan")?.value ?? null;
@@ -56,27 +66,22 @@ export async function POST(request: Request) {
 
   try {
     const store = await getStore();
-
-    if (!token) {
-      const state = await store.getState(user.id, nowIso);
-      return NextResponse.json(
-        { ok: false, reason: "no_scan", state, user },
-        { headers: { "Cache-Control": "no-store" } },
-      );
-    }
-
     const config = await store.getCounterConfig();
-    const valid = verifyQrToken(config.qr_secret, token, now, config.qr_window_seconds);
+    const secret = config.qr_secret;
+    const size = config.card_size || 9;
+    const userKey = userDayKey(secret, user.id);
 
-    let response: NextResponse;
-    if (!valid) {
-      const state = await store.getState(user.id, nowIso);
-      response = NextResponse.json({ ok: false, reason: "qr_expired", state, user });
+    let payload: CardPayload;
+    if (!token) {
+      payload = await loadCardState(store, secret, cardInput, size, now, userKey);
+    } else if (!verifyQrToken(secret, token, now, config.qr_window_seconds)) {
+      payload = await expiredCardState(store, secret, cardInput, size, now, userKey);
     } else {
-      const result = await store.recordStamp(user.id, nowIso);
-      response = NextResponse.json({ ...result, user });
+      const card = verifyCard(secret, cardInput) ?? newCard(1);
+      payload = await recordStamp(store, secret, card, size, now, userKey);
     }
 
+    const response = NextResponse.json({ ...payload, user });
     if (pendingToken && !bodyToken && !isTestMode()) {
       response.cookies.set("pending_scan", "", {
         httpOnly: true,

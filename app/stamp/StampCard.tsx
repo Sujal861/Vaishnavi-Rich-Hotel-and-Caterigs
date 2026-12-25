@@ -19,10 +19,32 @@ import type { AuthUser, StampState } from "@/lib/types";
 type Phase = "loading" | "signed_out" | "ready" | "error" | "config";
 type Notice = "none" | "already" | "expired" | "closed" | "redeemed";
 
+/** The signed card lives in this phone's localStorage, not on the server. */
+const CARD_KEY = "vr_card";
+
+function readCardToken(): string | null {
+  try {
+    const value = window.localStorage.getItem(CARD_KEY);
+    return value && value.length <= 4000 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCardToken(token: unknown): void {
+  if (typeof token !== "string" || !token) return;
+  try {
+    window.localStorage.setItem(CARD_KEY, token);
+  } catch {
+    /* storage blocked */
+  }
+}
+
 interface StampApiResponse {
   ok?: boolean;
   reason?: string;
   state?: StampState;
+  card?: string;
   user?: AuthUser | null;
   error?: string;
   loginUrl?: string;
@@ -59,10 +81,14 @@ export default function StampCard() {
     setErrorText("");
 
     try {
+      const savedCard = readCardToken();
       const res = await fetch("/api/stamp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(token ? { token } : {}),
+        body: JSON.stringify({
+          ...(token ? { token } : {}),
+          ...(savedCard ? { card: savedCard } : {}),
+        }),
         cache: "no-store",
       });
       const json = (await res.json().catch(() => null)) as StampApiResponse | null;
@@ -71,6 +97,7 @@ export default function StampCard() {
         setPhase("error");
         return;
       }
+      writeCardToken(json.card);
       if (typeof json.server_time === "string") setClientNow(json.server_time);
 
       if (res.status === 401) {
@@ -234,13 +261,14 @@ export default function StampCard() {
       const res = await fetch("/api/redeem", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: card.redeem_code }),
+        body: JSON.stringify({ code: card.redeem_code, card: readCardToken() }),
         cache: "no-store",
       });
       const json = (await res.json().catch(() => null)) as {
         ok?: boolean;
         reason?: string;
         state?: StampState;
+        card?: string;
       } | null;
       if (!json) {
         setRedeemError(text.networkError);
@@ -250,6 +278,7 @@ export default function StampCard() {
         window.location.reload();
         return;
       }
+      writeCardToken(json.card);
       if (json.state) setData(json.state);
 
       if (json.ok || json.reason === "already_redeemed") {
@@ -491,6 +520,7 @@ export default function StampCard() {
             <p className="vr-card-hint">
               {T.cardHint} {T.cardHint2}
             </p>
+            <p className="vr-card-hint">{T.cardSavedHint}</p>
 
             {card?.status === "complete" && card.redeem_code && (
               <div style={{ marginTop: 12 }}>

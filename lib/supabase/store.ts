@@ -1,12 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getAdminClient } from "./admin";
 import type {
+  BusinessStatus,
   CounterConfig,
   OwnerSettings,
   OwnerSettingsResult,
-  RedeemResult,
-  StampResult,
-  StampState,
 } from "../types";
 import type { StampStore } from "../store";
 
@@ -21,24 +19,30 @@ async function rpc<T>(client: SupabaseClient, name: string, params: Record<strin
   return data as T;
 }
 
-/** Production store. Every rule lives in Postgres functions (supabase/schema.sql). */
+/** Production store. No customer cards or personal data live in the database. */
 export class SupabaseStore implements StampStore {
   private db(): SupabaseClient {
     return getAdminClient();
   }
 
-  getState(userId: string, nowIso: string): Promise<StampState> {
-    return rpc<StampState>(this.db(), "app_state", { p_user_id: userId, p_now: nowIso });
+  businessStatus(nowIso: string): Promise<BusinessStatus> {
+    return rpc<BusinessStatus>(this.db(), "app_business_status", { p_now: nowIso });
   }
 
-  recordStamp(userId: string, nowIso: string): Promise<StampResult> {
-    return rpc<StampResult>(this.db(), "app_record_stamp", { p_user_id: userId, p_now: nowIso });
+  claimStampDay(userKey: string, dateIst: string): Promise<boolean> {
+    return rpc<boolean>(this.db(), "app_claim_stamp_day", {
+      p_user_key: userKey,
+      p_date: dateIst,
+    });
   }
 
-  redeem(userId: string, code: string | null, nowIso: string): Promise<RedeemResult> {
-    return rpc<RedeemResult>(this.db(), "app_redeem", {
-      p_user_id: userId,
-      p_code: code,
+  lastStampDate(userKey: string): Promise<string> {
+    return rpc<string>(this.db(), "app_last_stamp_date", { p_user_key: userKey });
+  }
+
+  claimReward(hash: string, nowIso: string): Promise<boolean> {
+    return rpc<boolean>(this.db(), "app_claim_reward", {
+      p_code_hash: hash,
       p_now: nowIso,
     });
   }

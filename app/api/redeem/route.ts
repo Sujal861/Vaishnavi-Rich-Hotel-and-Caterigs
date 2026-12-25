@@ -1,19 +1,29 @@
 import { NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
+import { userDayKey } from "@/lib/card";
 import { getNow } from "@/lib/clock";
+import { redeemCard } from "@/lib/stamp-service";
 import { ConfigError, getStore } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-/** Staff presses "Redeemed". A reward can be redeemed only once. */
+/**
+ * Staff presses "Redeemed". The code comes from the customer's signed card,
+ * so it cannot be edited. Each reward code can be redeemed only once.
+ * The outcome is always a new card at 0 of 9, signed and kept on the phone.
+ */
 export async function POST(request: Request) {
-  let body: { code?: unknown } = {};
+  let body: { card?: unknown; code?: unknown } = {};
   try {
-    body = (await request.json()) as { code?: unknown };
+    body = (await request.json()) as { card?: unknown; code?: unknown };
   } catch {
     body = {};
   }
-  const code = typeof body?.code === "string" && body.code.trim() ? body.code.trim().slice(0, 40) : null;
+  const cardInput = typeof body?.card === "string" ? body.card.slice(0, 4000) : null;
+  const code =
+    typeof body?.code === "string" && body.code.trim()
+      ? body.code.trim().toUpperCase().slice(0, 40)
+      : null;
 
   let user = null;
   try {
@@ -27,9 +37,23 @@ export async function POST(request: Request) {
 
   try {
     const store = await getStore();
-    const nowIso = getNow(request).toISOString();
-    const result = await store.redeem(user.id, code, nowIso);
-    return NextResponse.json({ ...result, user }, { headers: { "Cache-Control": "no-store" } });
+    const config = await store.getCounterConfig();
+    const secret = config.qr_secret;
+    const size = config.card_size || 9;
+    const userKey = userDayKey(secret, user.id);
+    const payload = await redeemCard(
+      store,
+      secret,
+      cardInput,
+      size,
+      getNow(request),
+      userKey,
+      code,
+    );
+    return NextResponse.json(
+      { ...payload, user },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     if (error instanceof ConfigError) {
       return NextResponse.json(

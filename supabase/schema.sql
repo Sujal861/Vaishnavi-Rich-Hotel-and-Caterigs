@@ -1,6 +1,13 @@
 -- Vaishnavi Rich Hotel and Caterings - digital stamp card schema.
 -- Run this once in Supabase: SQL Editor -> New query -> paste -> Run.
 -- It is safe to run again after updates.
+--
+-- No customer data is stored here. The stamp card lives on the customer's
+-- phone only. This database keeps:
+--   1. shop settings: opening hours, holidays, card size, secrets
+--   2. stamp_days: one scrambled key per customer and their last stamp date
+--      (no name, email, phone or stamp history)
+--   3. redeemed_codes: one-way hashes of reward codes already given
 
 -- ---------------------------------------------------------------------------
 -- Tables
@@ -45,35 +52,27 @@ create table if not exists public.holidays (
   check (is_closed or (open_time is not null and close_time is not null and close_time > open_time))
 );
 
-create table if not exists public.stamp_cards (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
-  card_no integer not null,
-  stamps smallint not null default 0 check (stamps >= 0),
-  status text not null default 'active' check (status in ('active', 'complete', 'redeemed')),
-  completed_at timestamptz,
-  redeemed_at timestamptz,
-  redeem_code text unique,
-  created_at timestamptz not null default now(),
-  unique (user_id, card_no)
+-- One stamp per customer per India date, checked on the server.
+-- user_key is an opaque HMAC of the sign-in account id. It cannot be read as
+-- a name or email. Only the latest stamp date is kept, not the history.
+create table if not exists public.stamp_days (
+  user_key text primary key,
+  last_stamp_date date not null
 );
 
--- One open card per customer. A new card is created only after redemption.
-create unique index if not exists stamp_cards_one_open_per_user
-  on public.stamp_cards (user_id)
-  where status in ('active', 'complete');
-
--- One stamp per customer per India date. Enforced by the database.
-create table if not exists public.stamps (
-  id bigint generated always as identity primary key,
-  user_id uuid not null references auth.users(id) on delete cascade,
-  card_id uuid not null references public.stamp_cards(id) on delete cascade,
-  stamp_date date not null,
-  stamped_at timestamptz not null,
-  unique (user_id, stamp_date)
+-- Rewards already given. Only a one-way hash of the code and the time.
+-- This makes the "Redeemed" button work only once.
+create table if not exists public.redeemed_codes (
+  code_hash text primary key,
+  redeemed_at timestamptz not null
 );
 
-create index if not exists stamps_user_idx on public.stamps (user_id, stamped_at desc);
+-- Older versions stored customer cards in the database. Remove them.
+drop function if exists public.app_redeem(uuid, text, timestamptz);
+drop function if exists public.app_record_stamp(uuid, timestamptz);
+drop function if exists public.app_state(uuid, timestamptz);
+drop table if exists public.stamps;
+drop table if exists public.stamp_cards;
 
 -- ---------------------------------------------------------------------------
 -- Helpers (server only). All times are checked in Asia/Kolkata (IST).
@@ -184,64 +183,6 @@ begin
 end;
 $$;
 
--- Full state for one customer at p_now.
-create or replace function public.app_state(p_user_id uuid, p_now timestamptz)
-returns jsonb
-language plpgsql
-stable
-security definer
-set search_path = public, pg_temp
-as $$
-declare
-  v_size integer;
-  v_card public.stamp_cards%rowtype;
-  v_card_json jsonb;
-  v_today date := (p_now at time zone 'Asia/Kolkata')::date;
-  v_already boolean;
-begin
-  select card_size into v_size from public.stamp_settings where id = 1;
-  v_size := coalesce(v_size, 9);
-
-  select * into v_card from public.stamp_cards c
-  where c.user_id = p_user_id and c.status in ('active', 'complete')
-  order by c.card_no desc
-  limit 1;
-
-  if found then
-    v_card_json := jsonb_build_object(
-      'card_no', v_card.card_no,
-      'stamps', v_card.stamps,
-      'status', v_card.status,
-      'completed_at', v_card.completed_at,
-      'redeemed_at', v_card.redeemed_at,
-      'redeem_code', case when v_card.status = 'complete' then v_card.redeem_code else null end
-    );
-  else
-    v_card_json := jsonb_build_object(
-      'card_no', 0,
-      'stamps', 0,
-      'status', 'none',
-      'completed_at', null,
-      'redeemed_at', null,
-      'redeem_code', null
-    );
-  end if;
-
-  select exists(
-    select 1 from public.stamps s
-    where s.user_id = p_user_id and s.stamp_date = v_today
-  ) into v_already;
-
-  return jsonb_build_object(
-    'business', public.app_business_status(p_now),
-    'card', v_card_json,
-    'card_size', v_size,
-    'already_stamped_today', v_already,
-    'server_time', p_now
-  );
-end;
-$$;
-
 -- Counter page server config. Contains the QR secret, so service role only.
 create or replace function public.app_get_counter_config()
 returns jsonb
@@ -258,146 +199,69 @@ as $$
   from public.stamp_settings where id = 1;
 $$;
 
--- ---------------------------------------------------------------------------
--- Stamp and redeem. These are the only ways a stamp or redemption is written.
--- ---------------------------------------------------------------------------
-
-create or replace function public.app_record_stamp(p_user_id uuid, p_now timestamptz)
-returns jsonb
+-- Claim one stamp date for a customer. Returns true only when no stamp was
+-- given to this customer on this India date yet. This blocks a second stamp
+-- from the same day, a restored old card, or a second phone.
+create or replace function public.app_claim_stamp_day(p_user_key text, p_date date)
+returns boolean
 language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_date date := (p_now at time zone 'Asia/Kolkata')::date;
-  v_biz jsonb;
-  v_size integer;
-  v_card public.stamp_cards%rowtype;
-  v_next_no integer;
-  v_code text;
-  v_completed boolean := false;
+  v_rows integer := 0;
 begin
-  perform pg_advisory_xact_lock(hashtext('vr_stamp:' || p_user_id::text)::bigint);
-
-  v_biz := public.app_business_status(p_now);
-  if not (v_biz->>'is_open')::boolean then
-    return jsonb_build_object('ok', false, 'reason', 'closed', 'state', public.app_state(p_user_id, p_now));
+  if p_user_key is null or btrim(p_user_key) = '' or p_date is null then
+    return false;
   end if;
 
-  select card_size into v_size from public.stamp_settings where id = 1;
-  v_size := coalesce(v_size, 9);
+  insert into public.stamp_days (user_key, last_stamp_date)
+  values (left(p_user_key, 64), p_date)
+  on conflict (user_key) do update
+    set last_stamp_date = excluded.last_stamp_date
+    where public.stamp_days.last_stamp_date < excluded.last_stamp_date;
 
-  select * into v_card from public.stamp_cards c
-  where c.user_id = p_user_id and c.status in ('active', 'complete')
-  order by c.card_no desc
-  limit 1
-  for update;
-
-  if exists(
-    select 1 from public.stamps s
-    where s.user_id = p_user_id and s.stamp_date = v_date
-  ) then
-    return jsonb_build_object('ok', false, 'reason', 'already_stamped', 'state', public.app_state(p_user_id, p_now));
-  end if;
-
-  if v_card.id is not null and v_card.status = 'complete' then
-    return jsonb_build_object('ok', false, 'reason', 'pending_redemption', 'state', public.app_state(p_user_id, p_now));
-  end if;
-
-  if v_card.id is null then
-    select coalesce(max(c.card_no), 0) + 1 into v_next_no
-    from public.stamp_cards c where c.user_id = p_user_id;
-
-    insert into public.stamp_cards (user_id, card_no, stamps, status)
-    values (p_user_id, v_next_no, 1, 'active')
-    returning * into v_card;
-  else
-    update public.stamp_cards c
-    set stamps = c.stamps + 1
-    where c.id = v_card.id
-    returning * into v_card;
-  end if;
-
-  insert into public.stamps (user_id, card_id, stamp_date, stamped_at)
-  values (p_user_id, v_card.id, v_date, p_now);
-
-  if v_card.stamps >= v_size then
-    loop
-      v_code := 'VR' || translate(
-        substr(md5(gen_random_uuid()::text), 1, 6),
-        '0123456789abcdef',
-        'ABCDEFGHJKLMNPQR'
-      );
-      begin
-        update public.stamp_cards c
-        set status = 'complete', completed_at = p_now, redeem_code = v_code
-        where c.id = v_card.id;
-        exit;
-      exception when unique_violation then
-        -- Code already used. Try another one.
-      end;
-    end loop;
-    v_completed := true;
-  end if;
-
-  return jsonb_build_object(
-    'ok', true,
-    'reason', case when v_completed then 'completed' else 'stamped' end,
-    'state', public.app_state(p_user_id, p_now)
-  );
+  get diagnostics v_rows = row_count;
+  return v_rows > 0;
 end;
 $$;
 
-create or replace function public.app_redeem(p_user_id uuid, p_code text, p_now timestamptz)
-returns jsonb
+-- Last stamp date for a customer as text ('YYYY-MM-DD'), or '' if none.
+create or replace function public.app_last_stamp_date(p_user_key text)
+returns text
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select coalesce(
+    (select to_char(d.last_stamp_date, 'YYYY-MM-DD')
+     from public.stamp_days d
+     where d.user_key = left(coalesce(p_user_key, ''), 64)),
+    ''
+  );
+$$;
+
+-- Mark a reward code as given. Returns true only the first time.
+create or replace function public.app_claim_reward(p_code_hash text, p_now timestamptz)
+returns boolean
 language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_card public.stamp_cards%rowtype;
-  v_next_no integer;
-  v_code text := nullif(upper(btrim(coalesce(p_code, ''))), '');
+  v_rows integer := 0;
 begin
-  perform pg_advisory_xact_lock(hashtext('vr_stamp:' || p_user_id::text)::bigint);
-
-  select * into v_card from public.stamp_cards c
-  where c.user_id = p_user_id and c.status = 'complete'
-  order by c.card_no desc
-  limit 1
-  for update;
-
-  if v_card.id is not null then
-    if v_code is not null and v_code <> upper(v_card.redeem_code) then
-      return jsonb_build_object('ok', false, 'reason', 'invalid_code', 'state', public.app_state(p_user_id, p_now));
-    end if;
-
-    update public.stamp_cards c
-    set status = 'redeemed', redeemed_at = p_now
-    where c.id = v_card.id;
-
-    select coalesce(max(c.card_no), 0) + 1 into v_next_no
-    from public.stamp_cards c where c.user_id = p_user_id;
-
-    insert into public.stamp_cards (user_id, card_no, stamps, status)
-    values (p_user_id, v_next_no, 0, 'active');
-
-    return jsonb_build_object(
-      'ok', true,
-      'reason', 'redeemed',
-      'redeemed_code', v_card.redeem_code,
-      'state', public.app_state(p_user_id, p_now)
-    );
+  if p_code_hash is null or btrim(p_code_hash) = '' then
+    return false;
   end if;
 
-  if exists(
-    select 1 from public.stamp_cards c
-    where c.user_id = p_user_id and c.status = 'redeemed'
-  ) then
-    return jsonb_build_object('ok', false, 'reason', 'already_redeemed', 'state', public.app_state(p_user_id, p_now));
-  end if;
+  insert into public.redeemed_codes (code_hash, redeemed_at)
+  values (left(p_code_hash, 128), coalesce(p_now, now()))
+  on conflict (code_hash) do nothing;
 
-  return jsonb_build_object('ok', false, 'reason', 'not_found', 'state', public.app_state(p_user_id, p_now));
+  get diagnostics v_rows = row_count;
+  return v_rows > 0;
 end;
 $$;
 
@@ -557,7 +421,7 @@ do $$
 declare
   r text;
 begin
-  foreach r in array array['stamp_settings', 'business_hours', 'holidays', 'stamp_cards', 'stamps'] loop
+  foreach r in array array['stamp_settings', 'business_hours', 'holidays', 'stamp_days', 'redeemed_codes'] loop
     execute format('alter table public.%I enable row level security', r);
     if exists (select 1 from pg_roles where rolname = 'anon') then
       execute format('revoke all on table public.%I from anon, authenticated', r);
@@ -569,10 +433,10 @@ begin
 
   revoke all on function public.app_day_window(date) from public;
   revoke all on function public.app_business_status(timestamptz) from public;
-  revoke all on function public.app_state(uuid, timestamptz) from public;
   revoke all on function public.app_get_counter_config() from public;
-  revoke all on function public.app_record_stamp(uuid, timestamptz) from public;
-  revoke all on function public.app_redeem(uuid, text, timestamptz) from public;
+  revoke all on function public.app_claim_stamp_day(text, date) from public;
+  revoke all on function public.app_last_stamp_date(text) from public;
+  revoke all on function public.app_claim_reward(text, timestamptz) from public;
   revoke all on function public.app_owner_get_settings() from public;
   revoke all on function public.app_owner_set_hours(integer, boolean, text, text) from public;
   revoke all on function public.app_owner_set_holiday(date, text, boolean, text, text) from public;
@@ -581,10 +445,10 @@ begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant execute on function public.app_day_window(date) to service_role;
     grant execute on function public.app_business_status(timestamptz) to service_role;
-    grant execute on function public.app_state(uuid, timestamptz) to service_role;
     grant execute on function public.app_get_counter_config() to service_role;
-    grant execute on function public.app_record_stamp(uuid, timestamptz) to service_role;
-    grant execute on function public.app_redeem(uuid, text, timestamptz) to service_role;
+    grant execute on function public.app_claim_stamp_day(text, date) to service_role;
+    grant execute on function public.app_last_stamp_date(text) to service_role;
+    grant execute on function public.app_claim_reward(text, timestamptz) to service_role;
     grant execute on function public.app_owner_get_settings() to service_role;
     grant execute on function public.app_owner_set_hours(integer, boolean, text, text) to service_role;
     grant execute on function public.app_owner_set_holiday(date, text, boolean, text, text) to service_role;

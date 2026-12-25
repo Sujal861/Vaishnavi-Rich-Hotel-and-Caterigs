@@ -28,9 +28,6 @@ export async function POST(request: Request) {
   const id = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
   const user = { id, email, name };
 
-  const { getTestStore } = await import("@/lib/test-store");
-  await getTestStore().ensureUser(user);
-
   const response = NextResponse.json({ ok: true, user });
   response.cookies.set("vr_test_user", Buffer.from(JSON.stringify(user)).toString("base64url"), {
     httpOnly: true,

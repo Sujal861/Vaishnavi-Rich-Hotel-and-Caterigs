@@ -98,6 +98,8 @@ function parseCookies(res) {
 class Client {
   constructor() {
     this.cookies = {};
+    // The signed stamp card, kept on the customer's phone (localStorage).
+    this.card = null;
   }
 
   cookieHeader() {
@@ -117,12 +119,22 @@ class Client {
   async request(path, { method = "GET", body, now } = {}) {
     const headers = {};
     if (this.cookieHeader()) headers.Cookie = this.cookieHeader();
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    let payload = body;
+    if (
+      this.card &&
+      payload &&
+      typeof payload === "object" &&
+      payload.card === undefined &&
+      (path === "/api/stamp" || path === "/api/redeem")
+    ) {
+      payload = { ...payload, card: this.card };
+    }
+    if (payload !== undefined) headers["Content-Type"] = "application/json";
     if (now) headers["x-test-now"] = now;
     const res = await fetch(`${BASE}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: payload !== undefined ? JSON.stringify(payload) : undefined,
       redirect: "manual",
     });
     this.storeCookies(res);
@@ -137,6 +149,8 @@ class Client {
     } catch {
       data = null;
     }
+    // Like the phone page: save the new signed card from the response.
+    if (data && typeof data.card === "string") this.card = data.card;
     return { status: res.status, data, res };
   }
 }
@@ -218,16 +232,25 @@ async function main() {
   // -------------------------------------------------------------------------
   section("Scenario 1: first scan");
   const asha = await loginCustomer("asha@example.com", "Asha Patil");
+  let cardBeforeStamp = null;
+  let cardAfterFirstStamp = null;
   {
     const noToken = await asha.json("/api/stamp", { method: "POST", body: {}, now: ist("2026-12-25", "10:00:00") });
     check("Signed-in page load without a scan returns 0 of 9", noToken.status === 200 && noToken.data?.reason === "no_scan" && noToken.data?.state?.card?.stamps === 0 && noToken.data?.state?.card_size === 9);
     check("Greeting time uses India time on the server (10:00 IST)", sameInstant(noToken.data?.state?.server_time, ist("2026-12-25", "10:00:00")), String(noToken.data?.state?.server_time));
+    check("The card is sent to the phone as a signed token", typeof asha.card === "string" && asha.card.includes("."));
+    cardBeforeStamp = asha.card;
 
     const token = await freshToken(ist("2026-12-25", "10:00:10"));
     const first = await asha.json("/api/stamp", { method: "POST", body: { token }, now: ist("2026-12-25", "10:00:10") });
     check("First scan prints a stamp straight away (1 of 9)", first.status === 200 && first.data?.ok === true && first.data?.reason === "stamped" && first.data?.state?.card?.stamps === 1 && first.data?.state?.card?.status === "active");
     check("Customer name and email come from the session", first.data?.user?.name === "Asha Patil" && first.data?.user?.email === "asha@example.com");
     check("Card shows 9 circles (card_size 9)", first.data?.state?.card_size === 9);
+    check("The server returns the updated signed card", typeof first.data?.card === "string" && first.data.card !== cardBeforeStamp);
+    cardAfterFirstStamp = asha.card;
+
+    const reload = await asha.json("/api/stamp", { method: "POST", body: {}, now: ist("2026-12-25", "10:00:30") });
+    check("Page reload keeps the card from the phone (still 1 of 9)", reload.data?.reason === "no_scan" && reload.data?.state?.card?.stamps === 1 && reload.data?.state?.already_stamped_today === true);
   }
 
   // -------------------------------------------------------------------------
@@ -245,6 +268,20 @@ async function main() {
     const lateToken = await freshToken(ist("2026-12-26", "00:05:00"));
     const afterMidnightClosed = await asha.json("/api/stamp", { method: "POST", body: { token: lateToken }, now: ist("2026-12-26", "00:05:00") });
     check("India date changes at midnight IST (00:05 IST is closed, not already stamped)", afterMidnightClosed.data?.reason === "closed" && afterMidnightClosed.data?.state?.already_stamped_today === false);
+  }
+
+  // -------------------------------------------------------------------------
+  section("Scenario 2b: card lives on the phone and cannot be reused");
+  {
+    const token = await freshToken(ist("2026-12-25", "10:06:00"));
+    const replay = await asha.json("/api/stamp", { method: "POST", body: { card: cardBeforeStamp, token }, now: ist("2026-12-25", "10:06:00") });
+    check("An old copy of the card cannot add a second stamp the same day", replay.data?.ok === false && replay.data?.reason === "already_stamped");
+    asha.card = cardAfterFirstStamp;
+
+    const secondDevice = await loginCustomer("asha@example.com", "Asha Patil");
+    const token2 = await freshToken(ist("2026-12-25", "10:07:00"));
+    const cross = await secondDevice.json("/api/stamp", { method: "POST", body: { token: token2 }, now: ist("2026-12-25", "10:07:00") });
+    check("Clearing phone data or using a second phone cannot add a second stamp the same day", cross.data?.ok === false && cross.data?.reason === "already_stamped" && cross.data?.state?.already_stamped_today === true);
   }
 
   // -------------------------------------------------------------------------
@@ -407,14 +444,16 @@ async function main() {
   // -------------------------------------------------------------------------
   section("Scenario 6: redeem twice");
   {
+    const completeCard = kiran.card;
     const badCode = await kiran.json("/api/redeem", { method: "POST", body: { code: "VRAAAAAA" }, now: ist("2027-01-03", "10:05:00") });
     check("Wrong reward code does not redeem", badCode.data?.ok === false && badCode.data?.reason === "invalid_code" && badCode.data?.state?.card?.status === "complete");
 
     const first = await kiran.json("/api/redeem", { method: "POST", body: { code: rewardCode }, now: ist("2027-01-03", "10:10:00") });
     check("Staff pressing Redeemed works once", first.data?.ok === true && first.data?.reason === "redeemed");
     check("After redemption a new card starts at 0 of 9", first.data?.state?.card?.stamps === 0 && first.data?.state?.card?.status === "active" && first.data?.state?.card?.card_no === 2 && first.data?.state?.card?.redeem_code === null);
+    check("After redemption the phone gets the new signed card", typeof first.data?.card === "string" && first.data.card !== completeCard);
 
-    const second = await kiran.json("/api/redeem", { method: "POST", body: { code: rewardCode }, now: ist("2027-01-03", "10:11:00") });
+    const second = await kiran.json("/api/redeem", { method: "POST", body: { code: rewardCode, card: completeCard }, now: ist("2027-01-03", "10:11:00") });
     check("Redeeming a second time is refused", second.data?.ok === false && second.data?.reason === "already_redeemed");
     check("Second redeem does not reset or add cards (still card 2 at 0)", second.data?.state?.card?.stamps === 0 && second.data?.state?.card?.card_no === 2);
 
@@ -426,6 +465,20 @@ async function main() {
     const token = await freshToken(sameDay);
     const stamp = await kiran.json("/api/stamp", { method: "POST", body: { token }, now: sameDay });
     check("New card gets its first stamp on a new day (1 of 9)", stamp.data?.ok === true && stamp.data?.state?.card?.stamps === 1 && stamp.data?.state?.card?.card_no === 2);
+  }
+
+  // -------------------------------------------------------------------------
+  section("Scenario 7: edited card is rejected");
+  {
+    const forger = await loginCustomer("forger@example.com", "Forger");
+    const [payload, sig] = cardAfterFirstStamp.split(".");
+    const obj = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    obj.s = 8;
+    const forged = `${Buffer.from(JSON.stringify(obj), "utf8").toString("base64url")}.${sig}`;
+    const now = ist("2027-01-03", "10:00:00");
+    const token = await freshToken(now);
+    const res = await forger.json("/api/stamp", { method: "POST", body: { card: forged, token }, now });
+    check("An edited card token is ignored and starts at 1 of 9, not 9 of 9", res.data?.ok === true && res.data?.reason === "stamped" && res.data?.state?.card?.stamps === 1 && res.data?.state?.card?.status === "active" && cardAfterFirstStamp !== forged);
   }
 
   // -------------------------------------------------------------------------

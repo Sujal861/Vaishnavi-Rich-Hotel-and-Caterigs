@@ -1,10 +1,8 @@
 import type {
+  BusinessStatus,
   CounterConfig,
   OwnerSettings,
   OwnerSettingsResult,
-  RedeemResult,
-  StampResult,
-  StampState,
 } from "./types";
 
 export class ConfigError extends Error {
@@ -14,10 +12,18 @@ export class ConfigError extends Error {
   }
 }
 
+/**
+ * Small server-side store. No customer cards or personal data live here.
+ * Only shop settings, the one-per-day stamp gate and used reward hashes.
+ */
 export interface StampStore {
-  getState(userId: string, nowIso: string): Promise<StampState>;
-  recordStamp(userId: string, nowIso: string): Promise<StampResult>;
-  redeem(userId: string, code: string | null, nowIso: string): Promise<RedeemResult>;
+  businessStatus(nowIso: string): Promise<BusinessStatus>;
+  /** True only when this customer has no stamp for this India date yet. */
+  claimStampDay(userKey: string, dateIst: string): Promise<boolean>;
+  /** Last stamp date as 'YYYY-MM-DD', or '' if none. */
+  lastStampDate(userKey: string): Promise<string>;
+  /** True only the first time this reward code hash is claimed. */
+  claimReward(codeHash: string, nowIso: string): Promise<boolean>;
   getCounterConfig(): Promise<CounterConfig>;
   ownerGetSettings(): Promise<OwnerSettings>;
   ownerSetHours(
