@@ -69,9 +69,11 @@ export default function StampCard() {
   const [redeemError, setRedeemError] = useState<string | null>(null);
   const [redeeming, setRedeeming] = useState(false);
   const [soundHint, setSoundHint] = useState(false);
+  const [urlError, setUrlError] = useState<"setup" | "auth" | null>(null);
 
   const startedRef = useRef(false);
   const tokenRef = useRef<string | null>(null);
+  const urlErrorRef = useRef<"setup" | "auth" | null>(null);
 
   const T = STRINGS[lang];
 
@@ -80,6 +82,12 @@ export default function StampCard() {
     tokenRef.current = token;
     setPhase("loading");
     setErrorText("");
+
+    if (urlErrorRef.current === "setup") {
+      setErrorText(text.setupError);
+      setPhase("config");
+      return;
+    }
 
     try {
       const savedCard = readCardToken();
@@ -191,10 +199,17 @@ export default function StampCard() {
     setClientNow(new Date().toISOString());
 
     const params = new URLSearchParams(window.location.search);
+    const rawError = params.get("error");
+    const errorKind = rawError === "setup" ? "setup" : rawError ? "auth" : null;
+    if (errorKind) {
+      urlErrorRef.current = errorKind;
+      setUrlError(errorKind);
+    }
     const rawToken = params.get("t");
     const token = rawToken && rawToken.trim() ? rawToken.trim() : null;
-    if (rawToken !== null) {
+    if (rawToken !== null || rawError !== null) {
       params.delete("t");
+      params.delete("error");
       const qs = params.toString();
       window.history.replaceState(
         null,
@@ -451,6 +466,11 @@ export default function StampCard() {
             <section className="vr-card">
               <p className="vr-scan-title">{T.scanPrompt}</p>
               <p className="vr-scan-sub">{T.scanPromptSub}</p>
+              {urlError === "auth" && (
+                <p className="vr-error-text" role="alert">
+                  {T.authError}
+                </p>
+              )}
               <a className="vr-btn vr-btn--primary vr-google" href="/auth/login">
                 <span className="vr-google-mark" aria-hidden="true">
                   G
