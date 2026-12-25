@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
 import { newCard, userDayKey, verifyCard } from "@/lib/card";
 import { getNow } from "@/lib/clock";
-import { verifyQrToken } from "@/lib/qr";
+import { verifyCounterToken } from "@/lib/qr";
 import {
   expiredCardState,
   loadCardState,
@@ -19,8 +19,8 @@ export const dynamic = "force-dynamic";
  * customer's phone in a signed token (sent as `card`), so the database keeps
  * no card or personal data.
  * - no QR token: returns the customer's card state
- * - valid QR token: prints one stamp (rules checked on the server)
- * - old or wrong QR token: returns qr_expired
+ * - valid counter QR token: prints one stamp (rules checked at scan time)
+ * - wrong QR token: returns qr_expired
  * - not signed in: returns 401 with the Google sign-in link
  */
 export async function POST(request: Request) {
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
     let payload: CardPayload;
     if (!token) {
       payload = await loadCardState(store, secret, cardInput, size, now, userKey);
-    } else if (!verifyQrToken(secret, token, now, config.qr_window_seconds)) {
+    } else if (!verifyCounterToken(secret, token)) {
       payload = await expiredCardState(store, secret, cardInput, size, now, userKey);
     } else {
       const card = verifyCard(secret, cardInput) ?? newCard(1);

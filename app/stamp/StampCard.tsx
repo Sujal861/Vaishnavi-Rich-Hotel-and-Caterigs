@@ -17,7 +17,7 @@ import { hasPendingSound, playStampSound, unlockAudio } from "@/lib/sound";
 import type { AuthUser, StampState } from "@/lib/types";
 
 type Phase = "loading" | "signed_out" | "ready" | "error" | "config";
-type Notice = "none" | "already" | "expired" | "closed" | "redeemed";
+type Notice = "none" | "added" | "already" | "expired" | "closed" | "redeemed";
 
 /** The signed card lives in this phone's localStorage, not on the server. */
 const CARD_KEY = "vr_card";
@@ -139,6 +139,7 @@ export default function StampCard() {
         setNotice("none");
         setRedeemError(null);
         const completed = reason === "completed";
+        setNotice(completed ? "none" : "added");
         setCelebrate(completed);
         playStampSound(completed);
         setSoundHint(hasPendingSound());
@@ -365,6 +366,22 @@ export default function StampCard() {
 
         {phase === "ready" && data && (
           <>
+            {notice === "added" && (
+              <div className="vr-banner vr-banner--ok" role="status">
+                <span className="vr-banner-icon" aria-hidden="true">
+                  ✓
+                </span>
+                <div>
+                  <p className="vr-banner-title">{T.stampAdded}</p>
+                  <p className="vr-banner-sub">
+                    {T.stampAddedSub
+                      .replace("{count}", String(card?.stamps ?? 0))
+                      .replace("{size}", String(size))}
+                  </p>
+                </div>
+              </div>
+            )}
+
             {notice === "already" && (
               <div className="vr-banner vr-banner--warn" role="status">
                 <span className="vr-banner-icon" aria-hidden="true">

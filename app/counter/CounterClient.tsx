@@ -1,14 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 interface QrData {
   ok: true;
   token: string;
   url: string;
   svg: string;
-  expiresAt: string;
-  windowSeconds: number;
   now: string;
 }
 
@@ -21,11 +19,6 @@ export default function CounterClient() {
   const [passcode, setPasscode] = useState("");
   const [loginError, setLoginError] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
-  const [remaining, setRemaining] = useState(60);
-  const [progress, setProgress] = useState(1);
-
-  const offsetRef = useRef(0); // server time minus phone time
-  const refreshForRef = useRef<string | null>(null);
 
   const loadQr = useCallback(async () => {
     try {
@@ -42,8 +35,6 @@ export default function CounterClient() {
         return;
       }
 
-      const serverNow = Date.parse(json.now);
-      if (!Number.isNaN(serverNow)) offsetRef.current = serverNow - Date.now();
       setQr(json);
       setError("");
       setPhase("ready");
@@ -56,28 +47,6 @@ export default function CounterClient() {
   useEffect(() => {
     void loadQr();
   }, [loadQr]);
-
-  // Countdown bar. When the 60 seconds end, fetch the next QR.
-  useEffect(() => {
-    if (phase !== "ready" || !qr) return;
-    const expiresMs = Date.parse(qr.expiresAt);
-    const windowMs = qr.windowSeconds * 1000;
-
-    const update = () => {
-      const serverNow = Date.now() + offsetRef.current;
-      const left = expiresMs - serverNow;
-      setRemaining(Math.max(0, Math.ceil(left / 1000)));
-      setProgress(Math.max(0, Math.min(1, left / windowMs)));
-      if (left <= 50 && refreshForRef.current !== qr.expiresAt) {
-        refreshForRef.current = qr.expiresAt;
-        void loadQr();
-      }
-    };
-
-    update();
-    const id = window.setInterval(update, 250);
-    return () => window.clearInterval(id);
-  }, [phase, qr, loadQr]);
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -98,7 +67,6 @@ export default function CounterClient() {
       if (res.ok && json?.ok) {
         setPasscode("");
         setQr(null);
-        refreshForRef.current = null;
         await loadQr();
       } else if (res.status === 503) {
         setLoginError(json?.message || "OWNER_PASSCODE is not set on the server.");
@@ -119,7 +87,6 @@ export default function CounterClient() {
       /* lock locally anyway */
     }
     setQr(null);
-    refreshForRef.current = null;
     setPhase("login");
   };
 
@@ -136,7 +103,11 @@ export default function CounterClient() {
               <p className="vr-brand-sub">Counter QR</p>
             </div>
           </div>
-          <a className="vr-lang" href="/owner" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+          <a
+            className="vr-lang"
+            href="/owner"
+            style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
+          >
             Hours
           </a>
         </header>
@@ -210,24 +181,20 @@ export default function CounterClient() {
 
             <div
               className="vr-qr-frame"
-              key={qr.token}
               dangerouslySetInnerHTML={{ __html: qr.svg }}
               role="img"
-              aria-label="QR code for the stamp card. It changes every 60 seconds."
+              aria-label="QR code for the stamp card. This QR stays the same."
             />
 
-            <div className="vr-qr-meta" aria-live="polite">
-              <span>New QR in {remaining}s</span>
-              <span>Changes every {qr.windowSeconds}s</span>
-            </div>
-            <div className="vr-bar" aria-hidden="true">
-              <div className="vr-bar-fill" style={{ width: `${Math.round(progress * 100)}%` }} />
+            <div className="vr-qr-meta">
+              <span>One QR for every scan</span>
             </div>
 
             <p className="vr-note">
-              Keep this screen open on the counter phone or tablet. The QR changes every{" "}
-              {qr.windowSeconds} seconds, so an old photo stops working. Scanning is free; the
-              customer needs someone at the counter only when they show the free meal code.
+              This QR stays the same. When a customer scans it, the server checks the current
+              time: open hours and one stamp per customer per day. The customer sees their new
+              stamp on their phone. Someone at the counter is needed only when the customer shows
+              the free meal code.
             </p>
             <p className="vr-note" style={{ wordBreak: "break-all" }}>
               Link: {qr.url}

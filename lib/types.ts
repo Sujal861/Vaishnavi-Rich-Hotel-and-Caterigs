@@ -75,7 +75,6 @@ export interface OwnerSettingsResult {
 
 export interface CounterConfig {
   qr_secret: string;
-  qr_window_seconds: number;
   card_size: number;
 }
 

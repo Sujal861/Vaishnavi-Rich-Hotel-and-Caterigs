@@ -3,7 +3,7 @@
  *
  * Runs the production build in test mode (STAMP_TEST_MODE=1) with the real
  * supabase/schema.sql rules executed in PGlite (Postgres in WebAssembly).
- * Tests the server through real HTTP calls: QR rotation, one stamp per day,
+ * Tests the server through real HTTP calls: fixed QR, one stamp per day,
  * closed hours, holidays, 9th stamp, redemption once.
  *
  * Usage: npm run build && npm test
@@ -192,7 +192,7 @@ async function main() {
   }
 
   // -------------------------------------------------------------------------
-  section("Owner login and rotating QR");
+  section("Owner login and fixed counter QR");
   const owner = new Client();
   let qrTokenAtT0 = null;
   {
@@ -215,12 +215,9 @@ async function main() {
     check("Counter QR is returned as SVG with a stamp link", qr1.status === 200 && qr1.data?.svg?.startsWith("<svg") && qr1.data?.url?.includes("/stamp?t="));
     qrTokenAtT0 = qr1.data?.token;
 
-    const qr2 = await owner.json("/api/counter/qr", { now: ist("2026-12-25", "10:00:40") });
-    check("QR stays the same inside the same 60-second window", qr2.data?.token === qrTokenAtT0);
-
-    const qr3 = await owner.json("/api/counter/qr", { now: ist("2026-12-25", "10:01:05") });
-    check("QR changes after 60 seconds", qr3.data?.token !== qrTokenAtT0 && Boolean(qr3.data?.token));
-    check("QR expiresAt is the next 60-second boundary", Date.parse(qr3.data?.expiresAt) - Date.parse(qr3.data?.now) <= 60000);
+    const qr2 = await owner.json("/api/counter/qr", { now: ist("2026-12-25", "18:30:00") });
+    check("Counter QR is the same at any time (one fixed QR)", qr2.status === 200 && qr2.data?.token === qrTokenAtT0 && qr2.data?.url === qr1.data?.url);
+    check("Counter QR is not marked as expiring", qr2.data?.expiresAt === undefined);
   }
 
   async function freshToken(now) {
@@ -285,36 +282,24 @@ async function main() {
   }
 
   // -------------------------------------------------------------------------
-  section("Scenario 3: old QR code");
+  section("Scenario 3: one fixed QR, server uses the scan time");
   {
-    const oldToken = await freshToken(ist("2026-12-25", "10:00:10"));
-    // Two windows later (window - 2) must fail.
-    const tooOld = await asha.json("/api/stamp", {
-      method: "POST",
-      body: { token: oldToken },
-      now: ist("2026-12-25", "10:02:15"),
-    });
-    check("QR from two windows ago is rejected as expired", tooOld.data?.ok === false && tooOld.data?.reason === "qr_expired");
-
     const ravi = await loginCustomer("ravi@example.com", "Ravi Kumar");
-    const fresh = await freshToken(ist("2026-12-27", "10:00:00"));
-    const stale = await ravi.json("/api/stamp", {
+    const token = await freshToken(ist("2026-12-25", "10:00:10"));
+    const scannedLater = await ravi.json("/api/stamp", {
       method: "POST",
-      body: { token: fresh },
-      now: ist("2026-12-27", "10:05:00"),
+      body: { token },
+      now: ist("2026-12-27", "10:00:00"),
     });
-    check("Fresh user with an old photo of the QR gets no stamp", stale.data?.reason === "qr_expired" && stale.data?.state?.card?.stamps === 0);
-
-    const boundaryPrev = await freshToken(ist("2026-12-27", "10:00:55"));
-    const justAfterBoundary = await ravi.json("/api/stamp", {
-      method: "POST",
-      body: { token: boundaryPrev },
-      now: ist("2026-12-27", "10:01:05"),
-    });
-    check("QR shown just before the 60s change still works in the next window", justAfterBoundary.data?.ok === true && justAfterBoundary.data?.state?.card?.stamps === 1);
+    check("The same QR scanned on another day works and uses the scan time", scannedLater.data?.ok === true && scannedLater.data?.reason === "stamped" && scannedLater.data?.state?.card?.stamps === 1 && sameInstant(scannedLater.data?.state?.server_time, ist("2026-12-27", "10:00:00")));
+    check("The stamp message tells the customer their count", scannedLater.data?.state?.card?.stamps === 1 && scannedLater.data?.state?.card_size === 9);
 
     const garbage = await ravi.json("/api/stamp", { method: "POST", body: { token: "not-a-real-token-123456" }, now: ist("2026-12-27", "10:06:00") });
-    check("Made-up token is rejected", garbage.data?.reason === "qr_expired");
+    check("Made-up token is rejected and gives no stamp", garbage.data?.ok === false && garbage.data?.reason === "qr_expired" && garbage.data?.state?.card?.stamps === 1);
+
+    // The same QR at closed time gives no stamp: the server uses the scan time.
+    const closed = await ravi.json("/api/stamp", { method: "POST", body: { token }, now: ist("2026-12-27", "12:00:00") });
+    check("The same QR scanned while closed gives no stamp", closed.data?.ok === false && closed.data?.reason === "closed" && closed.data?.state?.card?.stamps === 1);
   }
 
   // -------------------------------------------------------------------------

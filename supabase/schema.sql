@@ -17,7 +17,6 @@ create table if not exists public.stamp_settings (
   id smallint primary key default 1 check (id = 1),
   card_size smallint not null default 9 check (card_size between 1 and 30),
   qr_secret text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
-  qr_window_seconds smallint not null default 60 check (qr_window_seconds between 30 and 600),
   updated_at timestamptz not null default now()
 );
 
@@ -193,7 +192,6 @@ set search_path = public, pg_temp
 as $$
   select jsonb_build_object(
     'qr_secret', qr_secret,
-    'qr_window_seconds', qr_window_seconds,
     'card_size', card_size
   )
   from public.stamp_settings where id = 1;

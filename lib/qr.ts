@@ -1,39 +1,24 @@
 import crypto from "node:crypto";
 import QRCode from "qrcode";
 
-/** 60-second time window number for a date. */
-export function qrWindow(now: Date, windowSeconds = 60): number {
-  return Math.floor(now.getTime() / 1000 / windowSeconds);
-}
-
-/** The rotating token for one window: 16 characters, HMAC-SHA256. */
-export function qrToken(secret: string, window: number): string {
+/**
+ * The one counter QR token: 16 characters, HMAC-SHA256. It never changes.
+ * The server checks the time and the rules when the customer scans.
+ */
+export function counterToken(secret: string): string {
   return crypto
     .createHmac("sha256", secret)
-    .update(`vr-stamp:${window}`)
+    .update("vr-counter")
     .digest("base64url")
     .slice(0, 16);
 }
 
-/**
- * Accept only the current window and the one before it, so a QR shown just
- * before the 60-second change still works. Older QR codes are rejected.
- */
-export function verifyQrToken(
-  secret: string,
-  token: string,
-  now: Date,
-  windowSeconds = 60,
-): boolean {
+/** Accept only the real counter token. Made-up tokens are rejected. */
+export function verifyCounterToken(secret: string, token: string): boolean {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return false;
-  const current = qrWindow(now, windowSeconds);
-  for (const candidate of [current, current - 1]) {
-    const expected = qrToken(secret, candidate);
-    const a = Buffer.from(token);
-    const b = Buffer.from(expected);
-    if (a.length === b.length && crypto.timingSafeEqual(a, b)) return true;
-  }
-  return false;
+  const a = Buffer.from(token);
+  const b = Buffer.from(counterToken(secret));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 /** Server-side QR image. Returned as inline SVG, so no image library is needed. */

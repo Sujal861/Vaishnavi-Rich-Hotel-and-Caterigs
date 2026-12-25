@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
+import { counterToken, makeQrSvg } from "@/lib/qr";
 import { getNow } from "@/lib/clock";
 import { isOwner, ownerConfigured } from "@/lib/owner-auth";
-import { makeQrSvg, qrToken, qrWindow } from "@/lib/qr";
 import { getSiteOrigin } from "@/lib/site";
 import { ConfigError, getStore } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-/** Counter QR. Rotates every 60 seconds. Owner session only. */
+/**
+ * Counter QR. One fixed QR code. The server checks the time at the moment the
+ * customer scans (opening hours, one stamp per customer per day).
+ * Owner session only.
+ */
 export async function GET(request: Request) {
   if (!ownerConfigured()) {
     return NextResponse.json(
@@ -23,11 +27,9 @@ export async function GET(request: Request) {
     const store = await getStore();
     const config = await store.getCounterConfig();
     const now = getNow(request);
-    const window = qrWindow(now, config.qr_window_seconds);
-    const token = qrToken(config.qr_secret, window);
+    const token = counterToken(config.qr_secret);
     const url = `${getSiteOrigin(request)}/stamp?t=${token}`;
     const svg = await makeQrSvg(url);
-    const expiresAt = new Date((window + 1) * config.qr_window_seconds * 1000).toISOString();
 
     return NextResponse.json(
       {
@@ -35,8 +37,6 @@ export async function GET(request: Request) {
         token,
         url,
         svg,
-        expiresAt,
-        windowSeconds: config.qr_window_seconds,
         now: now.toISOString(),
       },
       { headers: { "Cache-Control": "no-store" } },

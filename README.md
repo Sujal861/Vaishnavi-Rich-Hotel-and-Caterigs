@@ -11,7 +11,7 @@ Website and digital stamp card for Vaishnavi Rich Hotel and Caterings, Ballari, 
 | --- | --- |
 | `public/` | Existing static website: `index.html`, `terms.html`, `privacy.html`, `photo-credits.html`, `robots.txt`, `sitemap.xml`, `assets/`. Served at `/` and static URLs. |
 | `app/stamp` | Customer stamp card. The counter QR opens `/stamp?t=...`. |
-| `app/counter` | Counter screen: big QR that changes every 60 seconds. Needs the owner passcode. |
+| `app/counter` | Counter screen: one fixed big QR. Needs the owner passcode. |
 | `app/owner` | Owner settings: weekly opening hours, holidays, special hours. Needs the owner passcode. |
 | `app/auth/*` | Google sign-in start, callback and sign-out (Supabase). |
 | `app/api/*` | Server routes: `stamp`, `redeem`, `counter/qr`, `owner/*`. Test-only routes live under `api/test/*`. |
@@ -28,7 +28,8 @@ Website and digital stamp card for Vaishnavi Rich Hotel and Caterings, Ballari, 
    data starts a new card at 0.
 4. The page sends the QR token and the signed card to `/api/stamp`. The server checks, all on the server
    (India time, `Asia/Kolkata`):
-   - QR token: HMAC token for the current or previous 60-second window only.
+   - Counter QR: one fixed signed token. The server uses the time of the scan (India time), so the
+     same QR works on any day and gives no stamp while closed.
    - Opening hours and holidays: `app_business_status` reads `business_hours` and `holidays`. Closed = no stamp.
    - One stamp per customer per India date: `app_claim_stamp_day` stores an opaque key (HMAC of the sign-in
      id) with the last stamp date. This also blocks restoring an old copy of the card or using a second phone.
@@ -143,7 +144,7 @@ Then open these pages on the deployed site:
 
 - `https://vaishnavi-rich-hotel-and-caterigs-nine.vercel.app/owner` → enter `OWNER_PASSCODE` → check hours.
 - `https://vaishnavi-rich-hotel-and-caterigs-nine.vercel.app/counter` → enter `OWNER_PASSCODE` → leave this
-  open on the counter phone or tablet. The QR changes every 60 seconds.
+  open on the counter phone or tablet. Print it or keep the screen open. The QR stays the same.
 - Scan the QR with a phone camera → `/stamp?t=...` → Google sign-in → first stamp prints.
 - `/` is the hotel website; its menu now has a **Stamp card** link.
 
@@ -162,12 +163,13 @@ Then open these pages on the deployed site:
 1. First scan → stamp 1 of 9. The card comes back as a signed token for the phone, and a reload keeps it.
 2. Second scan same day → “already stamped”, count stays 1. India-date rollover at midnight IST.
    An old copy of the card, cleared phone data or a second phone cannot add a stamp the same day.
-3. Old QR (two windows old) → expired, no stamp. Previous window still accepted just after the change.
+3. One fixed QR: the same token works on another day and uses the scan time. A made-up token is
+   rejected, and the same QR while closed gives no stamp.
 4. Closed hours (before open, after close, Sunday hours, closed weekday), owner holidays, special hours,
    and validation of owner input.
 5. 9th scan → complete card, unique code, completion time; extra scan before redemption keeps the reward
    waiting. An edited card token is rejected and starts at 1 of 9.
 6. Redeem once → new card 0 of 9; redeem twice → refused, no extra card. Wrong code refused. Other
    customers cannot redeem someone else's code.
-7. Owner passcode and QR rotation (same inside 60 s, changes after 60 s). Signed-out guards. Test routes
+7. Owner passcode and the fixed counter QR (same token at any time). Signed-out guards. Test routes
    return 404 when test mode is off.
