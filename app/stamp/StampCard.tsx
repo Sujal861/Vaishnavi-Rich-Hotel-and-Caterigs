@@ -1,0 +1,584 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  countLabel,
+  formatCloseTime,
+  formatIstDate,
+  formatIstTime,
+  formatIstWeekday,
+  formatNextOpen,
+  greetingKey,
+  istParts,
+  mealKey,
+} from "@/lib/format";
+import { STRINGS, type Lang } from "@/lib/i18n";
+import { hasPendingSound, playStampSound, unlockAudio } from "@/lib/sound";
+import type { AuthUser, StampState } from "@/lib/types";
+
+type Phase = "loading" | "signed_out" | "ready" | "error" | "config";
+type Notice = "none" | "already" | "expired" | "closed" | "redeemed";
+
+interface StampApiResponse {
+  ok?: boolean;
+  reason?: string;
+  state?: StampState;
+  user?: AuthUser | null;
+  error?: string;
+  loginUrl?: string;
+  tokenPresent?: boolean;
+  message?: string;
+  server_time?: string;
+}
+
+export default function StampCard() {
+  const [lang, setLang] = useState<Lang>("en");
+  const langRef = useRef<Lang>("en");
+  const [phase, setPhase] = useState<Phase>("loading");
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [data, setData] = useState<StampState | null>(null);
+  const [clientNow, setClientNow] = useState("");
+  const [notice, setNotice] = useState<Notice>("none");
+  const [celebrate, setCelebrate] = useState(false);
+  const [newStampIndex, setNewStampIndex] = useState<number | null>(null);
+  const [pulseKey, setPulseKey] = useState(0);
+  const [errorText, setErrorText] = useState("");
+  const [redeemError, setRedeemError] = useState<string | null>(null);
+  const [redeeming, setRedeeming] = useState(false);
+  const [soundHint, setSoundHint] = useState(false);
+
+  const startedRef = useRef(false);
+  const tokenRef = useRef<string | null>(null);
+
+  const T = STRINGS[lang];
+
+  const run = useCallback(async (token: string | null) => {
+    const text = STRINGS[langRef.current];
+    tokenRef.current = token;
+    setPhase("loading");
+    setErrorText("");
+
+    try {
+      const res = await fetch("/api/stamp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(token ? { token } : {}),
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => null)) as StampApiResponse | null;
+      if (!json) {
+        setErrorText(text.networkError);
+        setPhase("error");
+        return;
+      }
+      if (typeof json.server_time === "string") setClientNow(json.server_time);
+
+      if (res.status === 401) {
+        const loginUrl = typeof json.loginUrl === "string" ? json.loginUrl : "/auth/login";
+        // Came from a QR scan: go straight to Google sign-in, keeping the scan.
+        if (json.tokenPresent || loginUrl.includes("token=")) {
+          window.location.replace(loginUrl);
+          return;
+        }
+        setUser(null);
+        setData(null);
+        setNotice("none");
+        setPhase("signed_out");
+        return;
+      }
+
+      if (res.status === 503 && json.error === "not_configured") {
+        setErrorText(json.message ?? "");
+        setPhase("config");
+        return;
+      }
+
+      if (!json.state) {
+        setErrorText(text.networkError);
+        setPhase("error");
+        return;
+      }
+
+      const state = json.state;
+      setUser(json.user ?? null);
+      setData(state);
+      setPhase("ready");
+      const reason = json.reason;
+
+      if (json.ok) {
+        const index = state.card.stamps - 1;
+        setNewStampIndex(index >= 0 ? index : null);
+        setPulseKey((key) => key + 1);
+        setNotice("none");
+        setRedeemError(null);
+        const completed = reason === "completed";
+        setCelebrate(completed);
+        playStampSound(completed);
+        setSoundHint(hasPendingSound());
+        return;
+      }
+
+      setNewStampIndex(null);
+
+      if (reason === "already_stamped") {
+        setNotice("already");
+        setCelebrate(false);
+      } else if (reason === "qr_expired") {
+        setNotice("expired");
+        setCelebrate(false);
+      } else if (reason === "pending_redemption") {
+        setNotice("none");
+        setCelebrate(true);
+      } else if (reason === "no_scan") {
+        setNotice("none");
+        setCelebrate(state.card.status === "complete");
+      } else {
+        // closed, or a normal page load while closed
+        setNotice("closed");
+        setCelebrate(state.card.status === "complete" && reason === "no_scan");
+      }
+    } catch {
+      setErrorText(STRINGS[langRef.current].networkError);
+      setPhase("error");
+    }
+  }, []);
+
+  // First load: read language, take the QR token from the URL, then call the server.
+  useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+
+    try {
+      const saved = window.localStorage.getItem("vr_lang");
+      if (saved === "kn" || saved === "en") {
+        setLang(saved);
+        langRef.current = saved;
+        document.documentElement.lang = saved;
+      }
+    } catch {
+      /* storage blocked */
+    }
+
+    setClientNow(new Date().toISOString());
+
+    const params = new URLSearchParams(window.location.search);
+    const rawToken = params.get("t");
+    const token = rawToken && rawToken.trim() ? rawToken.trim() : null;
+    if (rawToken !== null) {
+      params.delete("t");
+      const qs = params.toString();
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`,
+      );
+    }
+
+    void run(token);
+  }, [run]);
+
+  // Browsers block sound until the first tap. Play the waiting sound on that tap.
+  useEffect(() => {
+    const onDown = () => {
+      unlockAudio();
+      setSoundHint(false);
+    };
+    window.addEventListener("pointerdown", onDown, { passive: true });
+    return () => window.removeEventListener("pointerdown", onDown);
+  }, []);
+
+  // Keep the greeting fresh while the page stays open.
+  useEffect(() => {
+    if (data) return;
+    const id = window.setInterval(() => setClientNow(new Date().toISOString()), 30000);
+    return () => window.clearInterval(id);
+  }, [data]);
+
+  const card = data?.card;
+  const showOverlay = Boolean(
+    phase === "ready" &&
+      user &&
+      card &&
+      card.status === "complete" &&
+      card.redeem_code &&
+      celebrate,
+  );
+
+  useEffect(() => {
+    if (!showOverlay) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [showOverlay]);
+
+  const toggleLang = () => {
+    const next: Lang = lang === "en" ? "kn" : "en";
+    setLang(next);
+    langRef.current = next;
+    try {
+      window.localStorage.setItem("vr_lang", next);
+    } catch {
+      /* storage blocked */
+    }
+    document.documentElement.lang = next;
+  };
+
+  const handleRedeem = async () => {
+    if (!card?.redeem_code || redeeming) return;
+    const text = STRINGS[langRef.current];
+    setRedeeming(true);
+    setRedeemError(null);
+    try {
+      const res = await fetch("/api/redeem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: card.redeem_code }),
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        reason?: string;
+        state?: StampState;
+      } | null;
+      if (!json) {
+        setRedeemError(text.networkError);
+        return;
+      }
+      if (res.status === 401) {
+        window.location.reload();
+        return;
+      }
+      if (json.state) setData(json.state);
+
+      if (json.ok || json.reason === "already_redeemed") {
+        setCelebrate(false);
+        setNewStampIndex(null);
+        setNotice("redeemed");
+      } else if (json.reason === "invalid_code") {
+        setRedeemError(text.invalidCode);
+      } else {
+        setRedeemError(text.networkError);
+      }
+    } catch {
+      setRedeemError(text.networkError);
+    } finally {
+      setRedeeming(false);
+    }
+  };
+
+  const nowIso = data?.server_time ?? clientNow;
+  const parts = nowIso ? istParts(new Date(nowIso)) : null;
+  const firstName = user?.name?.trim() ? user.name.trim().split(/\s+/)[0] : "";
+  const greetingText = parts
+    ? `${T.greeting[greetingKey(parts.hour)]}${firstName ? `, ${firstName}` : ""}!`
+    : "";
+  const meal = parts ? mealKey(parts.hour, parts.minute) : "none";
+  const business = data?.business ?? null;
+  const isClosedNow = Boolean(data && business && !business.is_open);
+  const size = data?.card_size ?? 9;
+  const stamps = card?.stamps ?? 0;
+  const nextOpenText =
+    business?.next_open_at && nowIso ? formatNextOpen(business.next_open_at, nowIso, lang) : "";
+  const completedAt = card?.completed_at ?? data?.server_time ?? nowIso;
+  const showClosedBanner =
+    notice !== "already" && notice !== "expired" && notice !== "redeemed" && isClosedNow;
+
+  return (
+    <div className="vr-app">
+      <div className="vr-shell" lang={lang}>
+        <header className="vr-top">
+          <div className="vr-brand">
+            <span className="vr-mark" aria-hidden="true">
+              VR
+            </span>
+            <div>
+              <p className="vr-brand-name">{T.brandShort}</p>
+              <p className="vr-brand-sub">{T.brandSub}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="vr-lang"
+            onClick={toggleLang}
+            aria-label={T.switchLangAria}
+            lang={lang === "en" ? "kn" : "en"}
+          >
+            {T.switchLang}
+          </button>
+        </header>
+
+        {parts && (
+          <section className="vr-greet" aria-label={T.brand}>
+            <h1 className="vr-greet-title">{greetingText}</h1>
+            <p className="vr-greet-date">{formatIstWeekday(nowIso, lang)}</p>
+            <div className="vr-pills">
+              <span className="vr-pill">{T.meals[meal]}</span>
+              {business &&
+                (business.is_open ? (
+                  <span className="vr-pill vr-pill--status">
+                    <i aria-hidden="true" />
+                    {T.openNow}
+                    {business.close_at
+                      ? ` ${T.openUntil} ${formatCloseTime(business.close_at, lang)}`
+                      : ""}
+                  </span>
+                ) : (
+                  <span className="vr-pill vr-pill--closed">
+                    <i aria-hidden="true" />
+                    {T.closedNow}
+                  </span>
+                ))}
+            </div>
+          </section>
+        )}
+
+        {phase === "ready" && data && (
+          <>
+            {notice === "already" && (
+              <div className="vr-banner vr-banner--warn" role="status">
+                <span className="vr-banner-icon" aria-hidden="true">
+                  ⏳
+                </span>
+                <div>
+                  <p className="vr-banner-title">{T.alreadyStamped}</p>
+                  {card?.status === "complete" && card.redeem_code && (
+                    <button
+                      type="button"
+                      className="vr-banner-btn"
+                      onClick={() => setCelebrate(true)}
+                    >
+                      {T.rewardWaiting}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {notice === "expired" && (
+              <div className="vr-banner vr-banner--error" role="alert">
+                <span className="vr-banner-icon" aria-hidden="true">
+                  ⌛
+                </span>
+                <p className="vr-banner-title">{T.qrExpired}</p>
+              </div>
+            )}
+
+            {notice === "redeemed" && (
+              <div className="vr-banner vr-banner--ok" role="status">
+                <span className="vr-banner-icon" aria-hidden="true">
+                  ✓
+                </span>
+                <p className="vr-banner-title">{T.redeemedToast}</p>
+              </div>
+            )}
+
+            {showClosedBanner && (
+              <div className="vr-banner vr-banner--closed" role="status">
+                <span className="vr-banner-icon" aria-hidden="true">
+                  🌙
+                </span>
+                <div>
+                  <p className="vr-banner-title">{T.closedTitle}</p>
+                  {nextOpenText && <p className="vr-banner-sub">{nextOpenText}</p>}
+                  {business?.today_label && (
+                    <p className="vr-banner-sub">{business.today_label}</p>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {phase === "loading" && (
+          <section className="vr-card vr-center">
+            <p className="vr-loading" role="status">
+              {T.loading}
+            </p>
+          </section>
+        )}
+
+        {phase === "signed_out" && (
+          <>
+            <section className="vr-card">
+              <p className="vr-scan-title">{T.scanPrompt}</p>
+              <p className="vr-scan-sub">{T.scanPromptSub}</p>
+              <a className="vr-btn vr-btn--primary vr-google" href="/auth/login">
+                <span className="vr-google-mark" aria-hidden="true">
+                  G
+                </span>
+                {T.signIn}
+              </a>
+              <p className="vr-signin-hint">{T.signInHint}</p>
+            </section>
+            <ul className="vr-rules">
+              <li>{T.ruleOne}</li>
+              <li>{T.ruleTwo}</li>
+              <li>{T.ruleThree}</li>
+            </ul>
+          </>
+        )}
+
+        {phase === "error" && (
+          <section className="vr-card vr-center">
+            <h2 className="vr-scan-title">{T.errorTitle}</h2>
+            <p className="vr-error-text" role="alert">
+              {errorText || T.networkError}
+            </p>
+            <button
+              type="button"
+              className="vr-btn vr-btn--primary"
+              onClick={() => void run(tokenRef.current)}
+            >
+              {T.retry}
+            </button>
+          </section>
+        )}
+
+        {phase === "config" && (
+          <section className="vr-panel vr-center">
+            <h1>{T.notConfiguredTitle}</h1>
+            <p className="vr-error-text">{errorText}</p>
+            <div className="vr-inline-actions">
+              <a className="vr-btn vr-btn--small vr-btn--ghost-dark" href="/">
+                {T.backToSite}
+              </a>
+            </div>
+          </section>
+        )}
+
+        {phase === "ready" && data && user && (
+          <section className="vr-card" aria-labelledby="card-title">
+            <div className="vr-card-head">
+              <h2 id="card-title">{T.yourCard}</h2>
+              <span className="vr-card-name">{user.name}</span>
+            </div>
+
+            <p className="vr-count" aria-live="polite">
+              {countLabel(stamps, size, lang)}
+            </p>
+
+            <ol className="vr-grid" aria-label={countLabel(stamps, size, lang)}>
+              {Array.from({ length: size }, (_, i) => {
+                const on = i < stamps;
+                const pop = on && i === newStampIndex;
+                return (
+                  <li
+                    key={pop ? `${pulseKey}-${i}` : i}
+                    aria-hidden="true"
+                    className={`vr-dot${on ? " vr-dot--on" : ""}${pop ? " vr-dot--pop" : ""}`}
+                  >
+                    {on ? (
+                      <svg className="vr-seal" viewBox="0 0 48 48">
+                        <path
+                          d="M12 25l8 8 16-18"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    ) : (
+                      <span>{i + 1}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+
+            <p className="vr-card-hint">
+              {T.cardHint} {T.cardHint2}
+            </p>
+
+            {card?.status === "complete" && card.redeem_code && (
+              <div style={{ marginTop: 12 }}>
+                <button
+                  type="button"
+                  className="vr-btn vr-btn--small"
+                  onClick={() => setCelebrate(true)}
+                >
+                  {T.rewardWaiting}
+                </button>
+              </div>
+            )}
+
+            <form method="post" action="/auth/logout" className="vr-card-foot">
+              <span className="vr-user">{user.email}</span>
+              <button type="submit" className="vr-linkbtn">
+                {T.signOut}
+              </button>
+            </form>
+          </section>
+        )}
+
+        {soundHint && (
+          <p className="vr-sound-hint" role="status">
+            {T.soundTap}
+          </p>
+        )}
+
+        <footer className="vr-foot">
+          <a href="/">{T.backToSite}</a>
+        </footer>
+      </div>
+
+      {showOverlay && card && user && (
+        <div
+          className="vr-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="complete-title"
+          aria-describedby="complete-sub"
+        >
+          <div className="vr-ticket" lang={lang}>
+            <span className="vr-ticket-badge">{T.completeBadge}</span>
+            <h2 id="complete-title" className="vr-ticket-title">
+              {T.completeTitle}
+            </h2>
+            <p id="complete-sub" className="vr-ticket-free">
+              {T.completeSub}
+            </p>
+
+            <div className="vr-ticket-divider" aria-hidden="true" />
+
+            <dl className="vr-ticket-rows">
+              <div>
+                <dt>{T.nameLabel}</dt>
+                <dd>{user.name}</dd>
+              </div>
+              <div>
+                <dt>{T.dateLabel}</dt>
+                <dd>{formatIstDate(completedAt, lang)}</dd>
+              </div>
+              <div>
+                <dt>{T.timeLabel}</dt>
+                <dd>{formatIstTime(completedAt, lang)}</dd>
+              </div>
+            </dl>
+
+            <p className="vr-code-label">{T.codeLabel}</p>
+            <p className="vr-code">{card.redeem_code}</p>
+
+            {redeemError && (
+              <p className="vr-redeem-error" role="alert">
+                {redeemError}
+              </p>
+            )}
+
+            <button
+              type="button"
+              className="vr-btn vr-btn--redeem"
+              onClick={() => void handleRedeem()}
+              disabled={redeeming}
+            >
+              {redeeming ? T.redeeming : T.redeemButton}
+            </button>
+            <p className="vr-redeem-hint">{T.redeemHint}</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

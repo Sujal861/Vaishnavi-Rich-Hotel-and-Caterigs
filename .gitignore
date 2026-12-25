@@ -6,3 +6,14 @@ agent/
 .DS_Store
 Thumbs.db
 node_modules/
+.next/
+.vercel/
+.env
+.env.local
+.env.*.local
+next-env.d.ts
+*.tsbuildinfo
+.taste-skill/
+shots/
+
+.vercel
