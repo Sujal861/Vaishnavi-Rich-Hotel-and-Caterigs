@@ -28,6 +28,6 @@ export async function makeQrSvg(url: string): Promise<string> {
     errorCorrectionLevel: "M",
     margin: 2,
     width: 512,
-    color: { dark: "#073b1e", light: "#fffdf2" },
+    color: { dark: "#1B241E", light: "#FAF7F0" },
   });
 }

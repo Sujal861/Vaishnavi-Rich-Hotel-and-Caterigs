@@ -14,6 +14,7 @@ import {
 } from "@/lib/format";
 import { STRINGS, type Lang } from "@/lib/i18n";
 import { hasPendingSound, playStampSound, unlockAudio } from "@/lib/sound";
+import StampingPress from "./StampingPress";
 import type { AuthUser, StampState } from "@/lib/types";
 
 type Phase = "loading" | "signed_out" | "ready" | "error" | "config";
@@ -505,6 +506,14 @@ export default function StampCard() {
               {countLabel(stamps, size, lang)}
             </p>
 
+            <div
+              key={pulseKey}
+              className={`vr-press${newStampIndex !== null ? " vr-press--go" : ""}`}
+              aria-hidden="true"
+            >
+              <StampingPress stamps={stamps} size={size} />
+            </div>
+
             <ol className="vr-grid" aria-label={countLabel(stamps, size, lang)}>
               {Array.from({ length: size }, (_, i) => {
                 const on = i < stamps;
@@ -579,50 +588,63 @@ export default function StampCard() {
           aria-labelledby="complete-title"
           aria-describedby="complete-sub"
         >
-          <div className="vr-ticket" lang={lang}>
-            <span className="vr-ticket-badge">{T.completeBadge}</span>
-            <h2 id="complete-title" className="vr-ticket-title">
-              {T.completeTitle}
-            </h2>
-            <p id="complete-sub" className="vr-ticket-free">
-              {T.completeSub}
-            </p>
+          <div className="vr-ticket-wrap" lang={lang}>
+            <div className="vr-ticket">
+              <div className="vr-ticket-main">
+                <p className="vr-ticket-presenter">{T.ticketPresenter}</p>
+                <span className="vr-ticket-badge">{T.completeBadge}</span>
+                <h2 id="complete-title" className="vr-ticket-title">
+                  {T.completeTitle}
+                </h2>
+                <p id="complete-sub" className="vr-ticket-free">
+                  {T.completeSub}
+                </p>
+                <span className="vr-ticket-watermark" aria-hidden="true">
+                  9/9
+                </span>
 
-            <div className="vr-ticket-divider" aria-hidden="true" />
+                <div className="vr-ticket-divider" aria-hidden="true" />
 
-            <dl className="vr-ticket-rows">
-              <div>
-                <dt>{T.nameLabel}</dt>
-                <dd>{user.name}</dd>
+                <dl className="vr-ticket-rows">
+                  <div>
+                    <dt>{T.nameLabel}</dt>
+                    <dd>{user.name}</dd>
+                  </div>
+                  <div>
+                    <dt>{T.dateLabel}</dt>
+                    <dd>{formatIstDate(completedAt, lang)}</dd>
+                  </div>
+                  <div>
+                    <dt>{T.timeLabel}</dt>
+                    <dd>{formatIstTime(completedAt, lang)}</dd>
+                  </div>
+                </dl>
+
+                <p className="vr-code-label">{T.codeLabel}</p>
+                <p className="vr-code">{card.redeem_code}</p>
+
+                {redeemError && (
+                  <p className="vr-redeem-error" role="alert">
+                    {redeemError}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  className="vr-btn vr-btn--redeem"
+                  onClick={() => void handleRedeem()}
+                  disabled={redeeming}
+                >
+                  {redeeming ? T.redeeming : T.redeemButton}
+                </button>
+                <p className="vr-redeem-hint">{T.redeemHint}</p>
               </div>
-              <div>
-                <dt>{T.dateLabel}</dt>
-                <dd>{formatIstDate(completedAt, lang)}</dd>
+
+              <div className="vr-ticket-stub" aria-hidden="true">
+                <span className="vr-stub-code">VR</span>
+                <span className="vr-stub-text">{T.ticketStub}</span>
               </div>
-              <div>
-                <dt>{T.timeLabel}</dt>
-                <dd>{formatIstTime(completedAt, lang)}</dd>
-              </div>
-            </dl>
-
-            <p className="vr-code-label">{T.codeLabel}</p>
-            <p className="vr-code">{card.redeem_code}</p>
-
-            {redeemError && (
-              <p className="vr-redeem-error" role="alert">
-                {redeemError}
-              </p>
-            )}
-
-            <button
-              type="button"
-              className="vr-btn vr-btn--redeem"
-              onClick={() => void handleRedeem()}
-              disabled={redeeming}
-            >
-              {redeeming ? T.redeeming : T.redeemButton}
-            </button>
-            <p className="vr-redeem-hint">{T.redeemHint}</p>
+            </div>
           </div>
         </div>
       )}
