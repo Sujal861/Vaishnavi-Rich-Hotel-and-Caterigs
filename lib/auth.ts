@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
-import { isTestMode, supabaseConfigured } from "./store";
-import { createSupabaseServer } from "./supabase/server";
+import { authConfigured, getNeonAuth } from "./neon/auth";
+import { isTestMode } from "./store";
 import type { AuthUser } from "./types";
 
-/** Current signed-in customer, using the Supabase session cookie or the test cookie. */
+/** Current signed-in customer, using the Neon Auth session cookie or the test cookie. */
 export async function getAuthUser(): Promise<AuthUser | null> {
   const cookieStore = await cookies();
 
@@ -25,23 +25,19 @@ export async function getAuthUser(): Promise<AuthUser | null> {
     return null;
   }
 
-  if (!supabaseConfigured()) return null;
+  if (!authConfigured()) return null;
 
   try {
-    const supabase = await createSupabaseServer();
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) return null;
+    const { data, error } = await getNeonAuth().getSession();
+    if (error || !data?.user) return null;
 
-    const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
-    const metaName =
-      (typeof meta.full_name === "string" && meta.full_name.trim()) ||
-      (typeof meta.name === "string" && meta.name.trim()) ||
-      "";
-    const email = data.user.email ?? "";
+    const user = data.user as { id: string; email?: string | null; name?: string | null };
+    const email = user.email ?? "";
+    const name = (user.name ?? "").trim();
     return {
-      id: data.user.id,
+      id: user.id,
       email,
-      name: metaName || email.split("@")[0] || "Guest",
+      name: name || email.split("@")[0] || "Guest",
     };
   } catch {
     return null;

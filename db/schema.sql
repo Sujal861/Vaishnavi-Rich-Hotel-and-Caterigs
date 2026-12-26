@@ -1,5 +1,5 @@
 -- Vaishnavi Rich Hotel and Caterings - digital stamp card schema.
--- Run this once in Supabase: SQL Editor -> New query -> paste -> Run.
+-- Run this once in the Neon console: SQL Editor -> New query -> paste -> Run.
 -- It is safe to run again after updates.
 --
 -- No customer data is stored here. The stamp card lives on the customer's
@@ -182,7 +182,7 @@ begin
 end;
 $$;
 
--- Counter page server config. Contains the QR secret, so service role only.
+-- Counter page server config. Contains the QR secret, so server only.
 create or replace function public.app_get_counter_config()
 returns jsonb
 language sql

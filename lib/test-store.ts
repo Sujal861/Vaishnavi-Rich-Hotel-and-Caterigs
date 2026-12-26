@@ -9,7 +9,7 @@ import type {
 import type { StampStore } from "./store";
 
 /**
- * Test-only store. It runs the real supabase/schema.sql functions in PGlite
+ * Test-only store. It runs the real db/schema.sql functions in PGlite
  * (Postgres compiled to WebAssembly) so tests exercise the same SQL rules.
  * Enabled only when STAMP_TEST_MODE=1. Never enable this on Vercel.
  */
@@ -26,7 +26,7 @@ async function getDb(): Promise<PGliteDb> {
     dbPromise = (async () => {
       const { PGlite } = await import("@electric-sql/pglite");
       const db = new PGlite() as unknown as PGliteDb;
-      const schemaPath = path.join(process.cwd(), "supabase", "schema.sql");
+      const schemaPath = path.join(process.cwd(), "db", "schema.sql");
       await db.exec(readFileSync(schemaPath, "utf8"));
       return db;
     })();

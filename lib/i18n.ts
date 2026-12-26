@@ -39,7 +39,7 @@ const en = {
   invalidCode: "Code not found. Please show the code to staff.",
   networkError: "Could not reach the server. Check your internet and try again.",
   notConfiguredTitle: "Setup is not finished",
-  setupError: "Sign-in is not ready yet. The shop must add the Supabase keys on Vercel. Please try again later.",
+  setupError: "Sign-in is not ready yet. The shop must finish the database setup. Please try again later.",
   authError: "Google sign-in did not finish. Please try again.",
   retry: "Try again",
   // Signed-out screen
@@ -109,7 +109,7 @@ const kn: Strings = {
   invalidCode: "ಕೋಡ್ ಸಿಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಸಿಬ್ಬಂದಿಗೆ ಕೋಡ್ ತೋರಿಸಿ.",
   networkError: "ಸರ್ವರ್ ಸಂಪರ್ಕ ಆಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ನೋಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   notConfiguredTitle: "ಸೆಟಪ್ ಇನ್ನೂ ಪೂರ್ಣವಾಗಿಲ್ಲ",
-  setupError: "ಸೈನ್ ಇನ್ ಇನ್ನೂ ಸಿದ್ಧವಿಲ್ಲ. Vercel ನಲ್ಲಿ Supabase ಕೀಗಳನ್ನು ಸೇರಿಸಬೇಕು. ದಯವಿಟ್ಟು ಆಮೇಲೆ ಪ್ರಯತ್ನಿಸಿ.",
+  setupError: "ಸೈನ್ ಇನ್ ಇನ್ನೂ ಸಿದ್ಧವಿಲ್ಲ. ಅಂಗಡಿ ಡೇಟಾಬೇಸ್ ಸೆಟಪ್ ಪೂರ್ಣಗೊಳಿಸಬೇಕು. ದಯವಿಟ್ಟು ಆಮೇಲೆ ಪ್ರಯತ್ನಿಸಿ.",
   authError: "Google ಸೈನ್ ಇನ್ ಪೂರ್ಣವಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
   retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
   scanPrompt: "ಮೊದಲ ಸ್ಟ್ಯಾಂಪ್ ಪಡೆಯಲು ಕೌಂಟರ್‌ನಲ್ಲಿರುವ QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.",

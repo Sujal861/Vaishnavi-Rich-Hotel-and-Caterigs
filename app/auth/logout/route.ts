@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
+import { authConfigured, getNeonAuth } from "@/lib/neon/auth";
 import { getSiteOrigin } from "@/lib/site";
 import { isTestMode } from "@/lib/store";
-import { createRouteSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +16,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { supabase, apply } = await createRouteSupabase();
-    await supabase.auth.signOut();
-    return apply(NextResponse.redirect(new URL("/stamp", origin), 303));
+    if (authConfigured()) {
+      await getNeonAuth().signOut();
+    }
   } catch (error) {
     console.error("POST /auth/logout failed:", error);
-    return NextResponse.redirect(new URL("/stamp", origin), 303);
   }
+  return NextResponse.redirect(new URL("/stamp", origin), 303);
 }

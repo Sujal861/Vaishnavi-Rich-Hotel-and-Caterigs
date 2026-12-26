@@ -2,7 +2,7 @@
  * End-to-end test for the stamp card.
  *
  * Runs the production build in test mode (STAMP_TEST_MODE=1) with the real
- * supabase/schema.sql rules executed in PGlite (Postgres in WebAssembly).
+ * db/schema.sql rules executed in PGlite (Postgres in WebAssembly).
  * Tests the server through real HTTP calls: fixed QR, one stamp per day,
  * closed hours, holidays, 9th stamp, redemption once.
  *
@@ -67,9 +67,9 @@ const server = spawn(
       NODE_ENV: "production",
       STAMP_TEST_MODE: "1",
       OWNER_PASSCODE,
-      NEXT_PUBLIC_SUPABASE_URL: "",
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
-      SUPABASE_SERVICE_ROLE_KEY: "",
+      DATABASE_URL: "",
+      NEON_AUTH_BASE_URL: "",
+      NEON_AUTH_COOKIE_SECRET: "",
       NEXT_PUBLIC_SITE_URL: "",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -508,9 +508,9 @@ async function normalModeChecks() {
         NODE_ENV: "production",
         STAMP_TEST_MODE: "",
         OWNER_PASSCODE: "",
-        NEXT_PUBLIC_SUPABASE_URL: "",
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
-        SUPABASE_SERVICE_ROLE_KEY: "",
+        DATABASE_URL: "",
+        NEON_AUTH_BASE_URL: "",
+        NEON_AUTH_COOKIE_SECRET: "",
         NEXT_PUBLIC_SITE_URL: "",
       },
       stdio: "ignore",
@@ -560,7 +560,7 @@ async function normalModeChecks() {
     check("Counter QR refuses access when OWNER_PASSCODE is not set", qr.status === 503 && qrJson?.error === "owner_not_configured");
 
     const loginRedirect = await fetch(`${base}/auth/login`, { redirect: "manual" });
-    check("Google login shows setup error redirect when Supabase env is missing", loginRedirect.status === 303 && (loginRedirect.headers.get("location") || "").includes("error=setup"));
+    check("Google login shows setup error redirect when Neon env is missing", loginRedirect.status === 303 && (loginRedirect.headers.get("location") || "").includes("error=setup"));
   } finally {
     child.kill();
   }

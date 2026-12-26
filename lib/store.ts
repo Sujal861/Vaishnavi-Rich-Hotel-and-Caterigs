@@ -46,11 +46,11 @@ export function isTestMode(): boolean {
   return process.env.STAMP_TEST_MODE === "1";
 }
 
-export function supabaseConfigured(): boolean {
+export function neonConfigured(): boolean {
   return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY &&
-      process.env.SUPABASE_SERVICE_ROLE_KEY,
+    process.env.DATABASE_URL &&
+      process.env.NEON_AUTH_BASE_URL &&
+      process.env.NEON_AUTH_COOKIE_SECRET,
   );
 }
 
@@ -64,14 +64,14 @@ export async function getStore(): Promise<StampStore> {
     return storePromise;
   }
 
-  if (!supabaseConfigured()) {
+  if (!neonConfigured()) {
     throw new ConfigError(
-      "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY.",
+      "Neon is not configured. Set DATABASE_URL, NEON_AUTH_BASE_URL and NEON_AUTH_COOKIE_SECRET.",
     );
   }
 
   if (!storePromise) {
-    storePromise = import("./supabase/store").then((mod) => new mod.SupabaseStore());
+    storePromise = import("./neon/store").then((mod) => new mod.NeonStore());
   }
   return storePromise;
 }

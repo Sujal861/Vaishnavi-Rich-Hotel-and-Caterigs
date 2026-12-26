@@ -3,7 +3,7 @@
 Website and digital stamp card for Vaishnavi Rich Hotel and Caterings, Ballari, Karnataka.
 
 - Website: https://vaishnavi-rich-hotel-and-caterigs-nine.vercel.app/
-- Stack: Next.js (App Router) + Supabase (Postgres + Google sign-in), free tiers, deployed on Vercel.
+- Stack: Next.js (App Router) + Neon (Postgres + Neon Auth for Google sign-in), free tiers, deployed on Vercel.
 
 ## What is in this repo
 
@@ -13,16 +13,16 @@ Website and digital stamp card for Vaishnavi Rich Hotel and Caterings, Ballari, 
 | `app/stamp` | Customer stamp card. The counter QR opens `/stamp?t=...`. |
 | `app/counter` | Counter screen: one fixed big QR. Needs the owner passcode. |
 | `app/owner` | Owner settings: weekly opening hours, holidays, special hours. Needs the owner passcode. |
-| `app/auth/*` | Google sign-in start, callback and sign-out (Supabase). |
-| `app/api/*` | Server routes: `stamp`, `redeem`, `counter/qr`, `owner/*`. Test-only routes live under `api/test/*`. |
-| `supabase/schema.sql` | Shop settings: hours, holidays, card size, and the small server-side gates (one stamp per day, used reward codes). No customer cards or personal data. |
+| `app/auth/*` | Google sign-in start, callback and sign-out (Neon Auth). |
+| `app/api/*` | Server routes: `stamp`, `redeem`, `counter/qr`, `owner/*`, and `auth/*` (Neon Auth proxy). Test-only routes live under `api/test/*`. |
+| `db/schema.sql` | Shop settings: hours, holidays, card size, and the small server-side gates (one stamp per day, used reward codes). No customer cards or personal data. |
 | `lib/` | Server code: signed phone card (`card.ts`), stamp rules (`stamp-service.ts`), store, QR tokens, India-time formatting, English/Kannada text, sound. |
 | `scripts/test-stamp-flow.mjs` | Automated end-to-end test for all rules. |
 
 ## How it works
 
 1. The customer scans the QR on `/counter`. It opens `/stamp?t=<token>`.
-2. First time only: Google sign-in through Supabase. The session cookie keeps them signed in.
+2. First time only: Google sign-in through Neon Auth. The session cookie keeps them signed in.
 3. The **stamp card lives on the customer's phone**, in `localStorage`, as a signed token. The signature
    uses a server secret, so the customer cannot add stamps or edit the card. A new phone or cleared browser
    data starts a new card at 0.
@@ -42,12 +42,12 @@ Website and digital stamp card for Vaishnavi Rich Hotel and Caterings, Ballari, 
 
 Data kept by the owner: **no names, emails, phone numbers or stamp history.** The database keeps opening
 hours, holidays, the card size, one opaque key with the last stamp date (to block a second stamp the same
-day), and hashes of codes already redeemed. Supabase Auth keeps the customer's Google sign-in so they stay
+day), and hashes of codes already redeemed. Neon Auth keeps the customer's Google sign-in so they stay
 signed in. The stamp count and card number exist only on the customer's phone.
 
-Security: the site server uses the Supabase service role key. RLS is on for all tables and `anon` /
-`authenticated` have no access. The QR and card secrets never leave the server. `/owner` and `/counter` use
-an owner passcode cookie (HttpOnly, HMAC-signed, 30 days).
+Security: the site server uses the Neon database connection string (`DATABASE_URL`). RLS is on for all
+shop tables. The QR and card secrets never leave the server. `/owner` and `/counter` use an owner passcode
+cookie (HttpOnly, HMAC-signed, 30 days).
 
 ## Commands
 
@@ -65,51 +65,45 @@ the sound plays on the first tap.
 
 ## Setup steps (free tiers)
 
-### 1. Supabase project
+### 1. Neon database and Neon Auth
 
-1. Create a project at https://supabase.com (free plan). Region: Mumbai or Singapore.
-2. Open **SQL Editor → New query**, paste all of `supabase/schema.sql`, and press **Run**. This creates
-   the tables (`stamp_settings`, `business_hours`, `holidays`, `stamp_days`, `redeemed_codes`), the
-   default hours (Mon–Sat 8:00–21:00, Sun 9:00–11:00, India time) and the functions. If an older schema
-   was run before, it also removes the old customer card tables.
-3. Open **Project Settings → API** and copy:
-   - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
-   - `anon` public key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `service_role` secret key → `SUPABASE_SERVICE_ROLE_KEY` (server only, never share)
+The Vercel project already has the Neon integration installed. The resource is named `sTAMPS`. It sets
+`DATABASE_URL`, `NEON_AUTH_BASE_URL` and the other Neon variables on Vercel.
 
-### 2. Google sign-in
+1. Apply the schema: `node scripts/apply-schema.mjs` (reads `DATABASE_URL` from `.env.local`), or paste
+   all of `db/schema.sql` into the Neon console SQL Editor and press **Run**. It creates the tables
+   (`stamp_settings`, `business_hours`, `holidays`, `stamp_days`, `redeemed_codes`), the default hours
+   (Mon-Sat 8:00-21:00, Sun 9:00-11:00, India time) and the functions. Safe to run again.
+2. In the Neon console: **Settings -> Better Auth**.
+   - Copy **Auth URL** to `NEON_AUTH_BASE_URL`.
+   - Under **Domains**, add `https://vaishnavi-rich-hotel-and-caterigs-nine.vercel.app` (localhost is
+     already allowed). OAuth sign-in fails without this.
+   - Under **OAuth providers**, Google is on with Neon shared keys (development use). For production,
+     add your own Google OAuth client ID and secret there: create a Web application client in Google Cloud
+     with redirect URI `<NEON_AUTH_BASE_URL>/callback/google`.
+3. Set `NEON_AUTH_COOKIE_SECRET` to a random value of 32 or more characters and keep it the same on
+   local and Vercel.
 
-1. Open https://console.cloud.google.com → **APIs & Services → OAuth consent screen**. Choose External,
-   app name “Vaishnavi Rich Hotel and Caterings”, add your email. Add scope `email` and `profile`.
-   Publish the app (or add each test user under **Audience → Test users** while in testing).
-2. Go to **Credentials → Create credentials → OAuth client ID → Web application**.
-   - Authorized JavaScript origins:
-     - `https://<YOUR-PROJECT-REF>.supabase.co`
-     - `https://vaishnavi-rich-hotel-and-caterigs-nine.vercel.app`
-     - `http://localhost:3000`
-   - Authorized redirect URI:
-     - `https://<YOUR-PROJECT-REF>.supabase.co/auth/v1/callback`
-3. In Supabase: **Authentication → Providers → Google**: enable it, paste the Client ID and Client Secret,
-   save.
-4. In Supabase: **Authentication → URL Configuration**:
-   - Site URL: `https://vaishnavi-rich-hotel-and-caterigs-nine.vercel.app`
-   - Redirect URLs: add
-     - `https://vaishnavi-rich-hotel-and-caterigs-nine.vercel.app/auth/callback`
-     - `http://localhost:3000/auth/callback`
-
-### 3. Environment variables
+### 2. Environment variables
 
 Local: copy `.env.example` to `.env.local` and fill it in.
 
 | Variable | Where to use it | Value |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Local + Vercel | Supabase Project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Local + Vercel | Supabase `anon` public key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Local + Vercel | Supabase `service_role` key (secret) |
+| `DATABASE_URL` | Local + Vercel | Neon pooled connection string |
+| `NEON_AUTH_BASE_URL` | Local + Vercel | Neon Auth URL (`.../neondb/auth`) |
+| `NEON_AUTH_COOKIE_SECRET` | Local + Vercel | Random secret, 32+ characters |
 | `OWNER_PASSCODE` | Local + Vercel | Long random passcode for `/owner` and `/counter` |
 | `NEXT_PUBLIC_SITE_URL` | Vercel | `https://vaishnavi-rich-hotel-and-caterigs-nine.vercel.app` |
 
 Never set `STAMP_TEST_MODE` on Vercel. It is only for `npm test`.
+
+### 3. Google OAuth (optional, for production consent screen)
+
+Neon shared Google keys work right away. To show the hotel name on the Google consent screen instead of
+Neon: create an OAuth client in Google Cloud (**Credentials -> OAuth client ID -> Web application**),
+add redirect URI `<NEON_AUTH_BASE_URL>/callback/google`, then paste the Client ID and Client Secret in
+Neon **Settings -> Better Auth -> OAuth providers -> Google**.
 
 ### 4. Vercel
 
@@ -120,7 +114,7 @@ Option A: GitHub (same as today)
 
 ```bash
 git add -A
-git commit -m "Add digital stamp card with Supabase and Vercel"
+git commit -m "Add digital stamp card with Neon and Vercel"
 git push origin main
 ```
 
@@ -132,9 +126,8 @@ Option B: Vercel CLI (already logged in as `sujal861` on this machine)
 
 ```bash
 vercel link
-vercel env add NEXT_PUBLIC_SUPABASE_URL production
-vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
-vercel env add SUPABASE_SERVICE_ROLE_KEY production
+vercel install neon --name stamps --plan free
+vercel env add NEON_AUTH_COOKIE_SECRET production
 vercel env add OWNER_PASSCODE production
 vercel env add NEXT_PUBLIC_SITE_URL production
 vercel --prod
@@ -157,7 +150,7 @@ Then open these pages on the deployed site:
 
 ## Tests
 
-`npm test` starts the production build with `STAMP_TEST_MODE=1` and runs `supabase/schema.sql` in PGlite
+`npm test` starts the production build with `STAMP_TEST_MODE=1` and runs `db/schema.sql` in PGlite
 (Postgres in WebAssembly), so the real SQL functions are tested. It covers:
 
 1. First scan → stamp 1 of 9. The card comes back as a signed token for the phone, and a reload keeps it.

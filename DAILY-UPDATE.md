@@ -98,7 +98,7 @@ dailySpecial: { rice: "", evening: "Mirchi bajji" }
 4. If WhatsApp is used, set `whatsappNumber` in `public/assets/js/config.js` and test the WhatsApp link.
 5. Check the photo credits page after adding or changing photos.
 6. Check the terms and privacy pages before publishing any change to the form or analytics.
-7. On the counter device, open `/counter` and check that the QR is showing and counting down.
+7. On the counter device, open `/counter` and check that the QR is showing.
 
 ## If something looks wrong
 
