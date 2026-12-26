@@ -24,6 +24,15 @@
   gap: 4px;
   padding: 10px 12px 8px;
   border-radius: var(--radius-card);
+  /* Glossy card finish: light sheen from the top-left and a soft green glow. */
+  background-color: var(--paper-light);
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.28) 22%, rgba(255, 255, 255, 0) 46%),
+    radial-gradient(90% 80% at 88% 4%, rgba(46, 93, 70, 0.11), rgba(46, 93, 70, 0) 58%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 16px 28px -22px rgba(27, 36, 30, 0.55),
+    0 2px 6px rgba(27, 36, 30, 0.07);
 }
 
 .vr-press :where(.ik-plate > svg) {

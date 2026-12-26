@@ -563,6 +563,27 @@ export default function StampCard() {
               {countLabel(stamps, size, lang)}
             </p>
 
+            <div
+              className="vr-progress"
+              role="progressbar"
+              aria-label={T.progressLabel}
+              aria-valuemin={0}
+              aria-valuemax={size}
+              aria-valuenow={stamps}
+            >
+              <span
+                className="vr-progress-fill"
+                style={{ width: `${Math.min(100, (stamps / size) * 100)}%` }}
+              />
+            </div>
+
+            <p className="vr-goal">
+              <span className="vr-goal-icon" aria-hidden="true">
+                ★
+              </span>
+              <span>{T.ruleThree}</span>
+            </p>
+
             <div className="vr-press">
               <StampingPress
                 stamps={stamps}
