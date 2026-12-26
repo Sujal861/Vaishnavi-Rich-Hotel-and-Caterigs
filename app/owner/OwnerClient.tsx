@@ -268,13 +268,14 @@ export default function OwnerClient() {
               <p className="vr-brand-sub">Owner settings</p>
             </div>
           </div>
-          <a
-            className="vr-lang"
-            href="/counter"
-            style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
-          >
-            Counter QR
-          </a>
+          <div className="vr-top-links">
+            <a className="vr-lang" href="/counter">
+              Counter QR
+            </a>
+            <a className="vr-lang" href="/neon">
+              Data
+            </a>
+          </div>
         </header>
 
         {phase === "loading" && (

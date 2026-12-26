@@ -103,13 +103,14 @@ export default function CounterClient() {
               <p className="vr-brand-sub">Counter QR</p>
             </div>
           </div>
-          <a
-            className="vr-lang"
-            href="/owner"
-            style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}
-          >
-            Hours
-          </a>
+          <div className="vr-top-links">
+            <a className="vr-lang" href="/owner">
+              Hours
+            </a>
+            <a className="vr-lang" href="/neon">
+              Data
+            </a>
+          </div>
         </header>
 
         {phase === "loading" && (

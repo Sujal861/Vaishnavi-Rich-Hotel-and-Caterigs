@@ -13,6 +13,7 @@ Website and digital stamp card for Vaishnavi Rich Hotel and Caterings, Ballari, 
 | `app/stamp` | Customer stamp card. The counter QR opens `/stamp?t=...`. |
 | `app/counter` | Counter screen: one fixed big QR. Needs the owner passcode. |
 | `app/owner` | Owner settings: weekly opening hours, holidays, special hours. Needs the owner passcode. |
+| `app/neon` | Owner-only data view: signed-in customers (Neon Auth), stamp records, redeemed codes, hours. Needs the owner passcode. |
 | `app/auth/*` | Google sign-in start, callback and sign-out (Neon Auth). |
 | `app/api/*` | Server routes: `stamp`, `redeem`, `counter/qr`, `owner/*`, and `auth/*` (Neon Auth proxy). Test-only routes live under `api/test/*`. |
 | `db/schema.sql` | Shop settings: hours, holidays, card size, and the small server-side gates (one stamp per day, used reward codes). No customer cards or personal data. |
