@@ -18,15 +18,17 @@ Website and digital stamp card for Vaishnavi Rich Hotel and Caterings, Ballari, 
 | `db/schema.sql` | Shop settings: hours, holidays, card size, and the small server-side gates (one stamp per day, used reward codes). No customer cards or personal data. |
 | `lib/` | Server code: signed phone card (`card.ts`), stamp rules (`stamp-service.ts`), store, QR tokens, India-time formatting, English/Kannada text, sound. |
 | `scripts/test-stamp-flow.mjs` | Automated end-to-end test for all rules. |
+| `scripts/apply-schema.mjs` | Applies `db/schema.sql` to the Neon database. |
 
 ## How it works
 
 1. The customer scans the QR on `/counter`. It opens `/stamp?t=<token>`.
 2. First time only: Google sign-in through Neon Auth. The session cookie keeps them signed in.
-3. The **stamp card lives on the customer's phone**, in `localStorage`, as a signed token. The signature
+3. The page shows an isometric stamping press (react-isokit). The customer presses the palm **CYCLE** button; the ram comes down, the part counter rolls on, and `/api/stamp` adds the stamp (with `press: true`). A scan kept from sign-in gives no stamp until the button is pressed.
+4. The **stamp card lives on the customer's phone**, in `localStorage`, as a signed token. The signature
    uses a server secret, so the customer cannot add stamps or edit the card. A new phone or cleared browser
    data starts a new card at 0.
-4. The page sends the QR token and the signed card to `/api/stamp`. The server checks, all on the server
+5. The page sends the QR token and the signed card to `/api/stamp`. The server checks, all on the server
    (India time, `Asia/Kolkata`):
    - Counter QR: one fixed signed token. The server uses the time of the scan (India time), so the
      same QR works on any day and gives no stamp while closed.
@@ -36,8 +38,8 @@ Website and digital stamp card for Vaishnavi Rich Hotel and Caterings, Ballari, 
    - 9th stamp: the signed card becomes `complete` with a unique code (`VR` + 6 letters).
    - Redeem: the code comes from the signed card. `app_claim_reward` stores only a one-way hash of the code;
      a second press returns `already_redeemed`. The customer gets a new signed card at 0 of 9.
-5. The phone's clock is never used for rules. The server uses its own time.
-6. Staff never look up a customer. The customer shows the card on their phone, and the reward screen when
+6. The phone's clock is never used for rules. The server uses its own time.
+7. Staff never look up a customer. The customer shows the card on their phone, and the reward screen when
    the card is full.
 
 Data kept by the owner: **no names, emails, phone numbers or stamp history.** The database keeps opening

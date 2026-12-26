@@ -15,7 +15,8 @@
     "next": "16.5.3",
     "qrcode": "1.5.4",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "react-isokit": "^0.6.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",

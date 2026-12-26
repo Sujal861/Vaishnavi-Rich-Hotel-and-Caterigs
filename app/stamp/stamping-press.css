@@ -1,0 +1,185 @@
+/* Stamping press (react-isokit) tuned to the hotel's paper + green ink colors. */
+
+.vr-press {
+  width: 100%;
+  max-width: 330px;
+  margin: 6px auto 2px;
+}
+
+.vr-press :where(.ik-plate) {
+  --ik-panel: var(--paper-light);
+  --ik-top: #fffdf8;
+  --ik-front: var(--paper);
+  --ik-side: var(--paper-deep);
+  --ik-well: #e6dfd0;
+  --ik-line: var(--ink);
+  --ik-detail: #8e8877;
+  --ik-live: var(--accent);
+  --ik-ink: var(--ink-soft);
+  --ik-ink-hi: var(--ink);
+  --ik-screen: var(--ink);
+  --ik-screen-ink: var(--paper-light);
+  --ik-border: var(--line);
+  height: auto;
+  gap: 4px;
+  padding: 10px 12px 8px;
+  border-radius: var(--radius-card);
+}
+
+.vr-press :where(.ik-plate > svg) {
+  height: auto;
+  aspect-ratio: 1.15 / 1;
+}
+
+.vr-press :where(.ik-cap) {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+}
+
+.vr-press :where(.ik-credit) {
+  min-height: 18px;
+  font-size: 9px;
+}
+
+/* Screen text on the crown */
+.fig-stamping-press .sp-plate,
+.fig-stamping-press .sp-tag {
+  font-size: 6px;
+  letter-spacing: 0.06em;
+}
+
+/* Part counter odometer roll, timed to the strike */
+.fig-stamping-press .sp-roll-in {
+  animation: sp-roll-in 380ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  animation-delay: calc(var(--strike-ms) + var(--roll-at, 0ms));
+}
+
+.fig-stamping-press .sp-roll-out {
+  animation: sp-roll-out 380ms ease-in both;
+  animation-delay: calc(var(--strike-ms) + var(--roll-at, 0ms));
+}
+
+@keyframes sp-roll-in {
+  from {
+    transform: translateY(7px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes sp-roll-out {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-7px);
+    opacity: 0;
+  }
+}
+
+/* Ram and punch: down, strike, hold, and return up */
+.fig-stamping-press .sp-ram {
+  transform: translateY(0);
+}
+
+.fig-stamping-press .sp-ram.sp-stroke {
+  animation: sp-stroke var(--stroke-ms) cubic-bezier(0.3, 0.7, 0.3, 1) both;
+}
+
+@keyframes sp-stroke {
+  0% {
+    transform: translateY(0);
+  }
+  26% {
+    transform: translateY(24px);
+  }
+  42% {
+    transform: translateY(24px);
+  }
+  70% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+/* Flat blank: pressed flat on the strike, then the bracket shows */
+.fig-stamping-press .sp-blank.sp-struck {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sp-strike var(--stroke-ms) ease-out both;
+}
+
+@keyframes sp-strike {
+  0%,
+  24% {
+    transform: translateY(0) scaleY(1);
+  }
+  31% {
+    transform: translateY(2px) scaleY(0.5);
+  }
+  42% {
+    transform: translateY(2px) scaleY(0.5);
+  }
+  62%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+/* New bracket rises into shape after the strike */
+.fig-stamping-press .sp-made {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sp-made 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation-delay: var(--strike-ms);
+}
+
+@keyframes sp-made {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.9);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Previous bracket slides off the die */
+.fig-stamping-press .sp-eject {
+  animation: sp-eject 560ms ease-in both;
+  animation-delay: var(--strike-ms);
+}
+
+@keyframes sp-eject {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(40px, -32px);
+  }
+}
+
+/* Respect reduced motion: no stroke, no roll */
+@media (prefers-reduced-motion: reduce) {
+  .fig-stamping-press .sp-ram,
+  .fig-stamping-press .sp-blank,
+  .fig-stamping-press .sp-made,
+  .fig-stamping-press .sp-eject,
+  .fig-stamping-press .sp-roll-in,
+  .fig-stamping-press .sp-roll-out {
+    animation: none !important;
+  }
+}

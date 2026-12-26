@@ -24,12 +24,13 @@ export const dynamic = "force-dynamic";
  * - not signed in: returns 401 with the Google sign-in link
  */
 export async function POST(request: Request) {
-  let body: { token?: unknown; card?: unknown } = {};
+  let body: { token?: unknown; card?: unknown; press?: unknown } = {};
   try {
-    body = (await request.json()) as { token?: unknown; card?: unknown };
+    body = (await request.json()) as { token?: unknown; card?: unknown; press?: unknown };
   } catch {
     body = {};
   }
+  const pressed = body?.press === true;
 
   const bodyToken =
     typeof body?.token === "string" && body.token.trim()
@@ -39,7 +40,8 @@ export async function POST(request: Request) {
 
   const cookieStore = await cookies();
   const pendingToken = cookieStore.get("pending_scan")?.value ?? null;
-  const token = bodyToken ?? pendingToken;
+  // A scan saved at Google sign-in only counts when the customer presses the button.
+  const token = bodyToken ?? (pressed ? pendingToken : null);
   const now = getNow(request);
   const nowIso = now.toISOString();
 

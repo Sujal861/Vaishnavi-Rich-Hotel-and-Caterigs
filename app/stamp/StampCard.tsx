@@ -18,7 +18,7 @@ import StampingPress from "./StampingPress";
 import type { AuthUser, StampState } from "@/lib/types";
 
 type Phase = "loading" | "signed_out" | "ready" | "error" | "config";
-type Notice = "none" | "added" | "already" | "expired" | "closed" | "redeemed";
+type Notice = "none" | "added" | "already" | "expired" | "closed" | "redeemed" | "need_scan";
 
 /** The signed card lives in this phone's localStorage, not on the server. */
 const CARD_KEY = "vr_card";
@@ -70,20 +70,25 @@ export default function StampCard() {
   const [redeeming, setRedeeming] = useState(false);
   const [soundHint, setSoundHint] = useState(false);
   const [urlError, setUrlError] = useState<"setup" | "auth" | null>(null);
+  const [pressing, setPressing] = useState(false);
 
   const startedRef = useRef(false);
   const tokenRef = useRef<string | null>(null);
   const urlErrorRef = useRef<"setup" | "auth" | null>(null);
+  const pressingRef = useRef(false);
 
   const T = STRINGS[lang];
 
-  const run = useCallback(async (token: string | null) => {
+  const run = useCallback(
+    async (token: string | null, options?: { press?: boolean; keepView?: boolean }) => {
     const text = STRINGS[langRef.current];
-    tokenRef.current = token;
-    setPhase("loading");
-    setErrorText("");
+    const press = options?.press === true;
+    if (!options?.keepView) {
+      setPhase("loading");
+      setErrorText("");
+    }
 
-    if (urlErrorRef.current === "setup") {
+    if (urlErrorRef.current === "setup" && !press) {
       setErrorText(text.setupError);
       setPhase("config");
       return;
@@ -96,6 +101,7 @@ export default function StampCard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(token ? { token } : {}),
+          ...(press ? { press: true } : {}),
           ...(savedCard ? { card: savedCard } : {}),
         }),
         cache: "no-store",
@@ -112,6 +118,10 @@ export default function StampCard() {
       if (res.status === 401) {
         const loginUrl = typeof json.loginUrl === "string" ? json.loginUrl : "/auth/login";
         // Came from a QR scan: go straight to Google sign-in, keeping the scan.
+        if (tokenRef.current) {
+          window.location.replace(`/auth/login?token=${encodeURIComponent(tokenRef.current)}`);
+          return;
+        }
         if (json.tokenPresent || loginUrl.includes("token=")) {
           window.location.replace(loginUrl);
           return;
@@ -142,6 +152,7 @@ export default function StampCard() {
       const reason = json.reason;
 
       if (json.ok) {
+        if (press) tokenRef.current = null;
         const index = state.card.stamps - 1;
         setNewStampIndex(index >= 0 ? index : null);
         setPulseKey((key) => key + 1);
@@ -167,8 +178,8 @@ export default function StampCard() {
         setNotice("none");
         setCelebrate(true);
       } else if (reason === "no_scan") {
-        setNotice("none");
-        setCelebrate(state.card.status === "complete");
+        setNotice(press ? "need_scan" : "none");
+        setCelebrate(press && state.card.status === "complete");
       } else {
         // closed, or a normal page load while closed
         setNotice("closed");
@@ -178,7 +189,9 @@ export default function StampCard() {
       setErrorText(STRINGS[langRef.current].networkError);
       setPhase("error");
     }
-  }, []);
+    },
+    [],
+  );
 
   // First load: read language, take the QR token from the URL, then call the server.
   useEffect(() => {
@@ -218,7 +231,8 @@ export default function StampCard() {
       );
     }
 
-    void run(token);
+    tokenRef.current = token;
+    void run(null);
   }, [run]);
 
   // Browsers block sound until the first tap. Play the waiting sound on that tap.
@@ -267,6 +281,20 @@ export default function StampCard() {
       /* storage blocked */
     }
     document.documentElement.lang = next;
+  };
+
+  const handlePress = () => {
+    if (phase !== "ready" || pressingRef.current) return;
+    pressingRef.current = true;
+    setPressing(true);
+    setNotice("none");
+    setRedeemError(null);
+    unlockAudio();
+    window.setTimeout(() => {
+      pressingRef.current = false;
+      setPressing(false);
+    }, 900);
+    void run(tokenRef.current, { press: true, keepView: true });
   };
 
   const handleRedeem = async () => {
@@ -398,6 +426,15 @@ export default function StampCard() {
               </div>
             )}
 
+            {notice === "need_scan" && (
+              <div className="vr-banner vr-banner--warn" role="status">
+                <span className="vr-banner-icon" aria-hidden="true">
+                  ⌗
+                </span>
+                <p className="vr-banner-title">{T.needScan}</p>
+              </div>
+            )}
+
             {notice === "already" && (
               <div className="vr-banner vr-banner--warn" role="status">
                 <span className="vr-banner-icon" aria-hidden="true">
@@ -496,7 +533,7 @@ export default function StampCard() {
             <button
               type="button"
               className="vr-btn vr-btn--primary"
-              onClick={() => void run(tokenRef.current)}
+              onClick={() => void run(tokenRef.current, { press: Boolean(tokenRef.current) })}
             >
               {T.retry}
             </button>
@@ -526,12 +563,15 @@ export default function StampCard() {
               {countLabel(stamps, size, lang)}
             </p>
 
-            <div
-              key={pulseKey}
-              className={`vr-press${newStampIndex !== null ? " vr-press--go" : ""}`}
-              aria-hidden="true"
-            >
-              <StampingPress stamps={stamps} size={size} />
+            <div className="vr-press">
+              <StampingPress
+                stamps={stamps}
+                size={size}
+                onPress={handlePress}
+                pressing={pressing}
+                hint={pressing ? T.pressingHint : T.pressHint}
+                pressLabel={T.pressButton}
+              />
             </div>
 
             <ol className="vr-grid" aria-label={countLabel(stamps, size, lang)}>

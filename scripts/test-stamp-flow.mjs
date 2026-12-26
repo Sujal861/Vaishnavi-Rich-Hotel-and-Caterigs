@@ -484,6 +484,16 @@ async function main() {
     const otherRedeem = await other.json("/api/redeem", { method: "POST", body: { code: rewardCode }, now: ist("2027-01-03", "10:15:00") });
     check("Another customer cannot redeem someone else's reward", otherRedeem.data?.ok === false && otherRedeem.data?.reason === "not_found");
 
+    const presser = await loginCustomer("presser@example.com", "Presser");
+    const pressNow = ist("2027-01-04", "10:00:00");
+    presser.cookies.pending_scan = await freshToken(pressNow);
+    const loadOnly = await presser.json("/api/stamp", { method: "POST", body: {}, now: pressNow });
+    check("A scan kept from sign-in gives no stamp until the button is pressed", loadOnly.data?.ok === false && loadOnly.data?.reason === "no_scan" && loadOnly.data?.state?.card?.stamps === 0);
+    const pressed = await presser.json("/api/stamp", { method: "POST", body: { press: true }, now: pressNow });
+    check("Pressing the button prints the stamp from the kept scan", pressed.data?.ok === true && pressed.data?.reason === "stamped" && pressed.data?.state?.card?.stamps === 1);
+    const pressedAgain = await presser.json("/api/stamp", { method: "POST", body: { press: true }, now: pressNow });
+    check("Pressing again the same day gives no second stamp", pressedAgain.data?.ok === false && pressedAgain.data?.reason === "already_stamped" && pressedAgain.data?.state?.card?.stamps === 1);
+
     const loggedOut = await asha.json("/api/test/logout", { method: "POST", body: {} });
     const afterLogout = await asha.json("/api/stamp", { method: "POST", body: {}, now: ist("2026-12-26", "10:00:00") });
     check("Signed-out customer loses access to the card", loggedOut.status === 200 && afterLogout.status === 401);
