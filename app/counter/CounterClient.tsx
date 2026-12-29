@@ -19,6 +19,7 @@ export default function CounterClient() {
   const [passcode, setPasscode] = useState("");
   const [loginError, setLoginError] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
+  const [liveOrigin, setLiveOrigin] = useState<string | null>(null);
 
   const loadQr = useCallback(async () => {
     try {
@@ -37,6 +38,12 @@ export default function CounterClient() {
 
       setQr(json);
       setError("");
+      try {
+        const canonical = new URL(json.url).origin;
+        setLiveOrigin(canonical !== window.location.origin ? canonical : null);
+      } catch {
+        setLiveOrigin(null);
+      }
       setPhase("ready");
     } catch {
       setError("Could not reach the server. Check the internet and try again.");
@@ -175,6 +182,26 @@ export default function CounterClient() {
 
         {phase === "ready" && qr && (
           <section className="vr-panel" aria-labelledby="counter-title">
+            {liveOrigin && (
+              <div className="vr-banner vr-banner--warn" role="alert">
+                <span className="vr-banner-icon" aria-hidden="true">
+                  !
+                </span>
+                <div>
+                  <p className="vr-banner-title">This counter page is on an old link</p>
+                  <p className="vr-banner-sub">
+                    Google sign-in shows &quot;Setup is not finished&quot; from this link. Open the live
+                    counter page instead and scan the QR on it.
+                  </p>
+                  <a
+                    className="vr-btn vr-btn--small vr-btn--primary"
+                    href={`${liveOrigin}/counter`}
+                  >
+                    Open live counter page
+                  </a>
+                </div>
+              </div>
+            )}
             <h1 id="counter-title">Scan to get a stamp</h1>
             <p className="vr-panel-sub">
               Vaishnavi Rich Hotel and Caterings · One stamp per customer per day
