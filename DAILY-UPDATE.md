@@ -19,7 +19,8 @@ This file is for the owner. It is not part of the public website.
 1. Open `https://vaishnavi-rich-hotel-and-caterigs-nine.vercel.app/counter` on the counter phone or tablet.
 2. Enter the owner passcode. Keep the screen open and charged.
 3. The QR stays the same. You can keep the screen open or print the QR and put it at the counter.
-4. Customers scan it with the phone camera. First time, they sign in with Google. The customer then presses the CYCLE palm button on the press picture. The ram comes down and the stamp is added; the customer sees "Stamp added!" with the new count. The card is saved on the customer's own phone. The shop does not keep customer names, emails, phone numbers or stamp history.
+4. Customers scan it with the phone camera. Do not scan with WhatsApp or another app camera: Google sign-in does not work there. If a customer opens the link inside an app, the stamp page shows a button to open it in Chrome. First time, they sign in with Google. The customer then presses the CYCLE palm button on the press picture. The ram comes down and the stamp is added; the customer sees "Stamp added!" with the new count. The card is saved on the customer's own phone. The shop does not keep customer names, emails, phone numbers or stamp history.
+4a. On the counter screen, the link under the QR must start with `https://vaishnavi-rich-hotel-and-caterigs-nine.vercel.app/stamp?t=`. If it shows localhost or an old Vercel link, close the tab, open `https://vaishnavi-rich-hotel-and-caterigs-nine.vercel.app/counter` and sign in again.
 5. When a customer shows the full-screen free meal code, give the free rice, sambar and mirchi, then press
    Redeemed on their phone. It works once. Their next card starts at 0 of 9.
 6. If a customer clears browser data or changes phone, their card starts again at 0. Staff cannot look up or restore a card.

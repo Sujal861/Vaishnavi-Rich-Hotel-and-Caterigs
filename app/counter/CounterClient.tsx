@@ -204,7 +204,7 @@ export default function CounterClient() {
             <div className="vr-panel-actions">
               <a
                 className="vr-btn vr-btn--small vr-btn--primary"
-                href="/stamp"
+                href={qr.url}
                 target="_blank"
                 rel="noopener"
               >

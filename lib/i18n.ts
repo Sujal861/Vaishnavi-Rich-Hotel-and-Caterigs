@@ -45,6 +45,13 @@ const en = {
   notConfiguredTitle: "Setup is not finished",
   setupError: "Sign-in is not ready yet. The shop must finish the database setup. Please try again later.",
   authError: "Google sign-in did not finish. Please try again.",
+  openBrowserTitle: "Open in Chrome to sign in",
+  openBrowserBody:
+    "Google sign-in does not work inside WhatsApp or other app browsers. Open this page in Chrome or Safari, then sign in with Google.",
+  openInChrome: "Open in Chrome",
+  openBrowserTip: "On iPhone: tap the menu at the top, then Open in Safari.",
+  copyLink: "Copy link",
+  copied: "Link copied. Paste it in Chrome.",
   retry: "Try again",
   // Signed-out screen
   scanPrompt: "Scan the QR at the counter to get your first stamp.",
@@ -120,6 +127,13 @@ const kn: Strings = {
   notConfiguredTitle: "ಸೆಟಪ್ ಇನ್ನೂ ಪೂರ್ಣವಾಗಿಲ್ಲ",
   setupError: "ಸೈನ್ ಇನ್ ಇನ್ನೂ ಸಿದ್ಧವಿಲ್ಲ. ಅಂಗಡಿ ಡೇಟಾಬೇಸ್ ಸೆಟಪ್ ಪೂರ್ಣಗೊಳಿಸಬೇಕು. ದಯವಿಟ್ಟು ಆಮೇಲೆ ಪ್ರಯತ್ನಿಸಿ.",
   authError: "Google ಸೈನ್ ಇನ್ ಪೂರ್ಣವಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+  openBrowserTitle: "ಸೈನ್ ಇನ್ ಮಾಡಲು Chrome ನಲ್ಲಿ ತೆರೆಯಿರಿ",
+  openBrowserBody:
+    "WhatsApp ಅಥವಾ ಇತರ ಆ್ಯಪ್‌ನ ಒಳಗಿನ ಬ್ರೌಸರ್‌ನಲ್ಲಿ Google ಸೈನ್ ಇನ್ ಕೆಲಸ ಮಾಡುವುದಿಲ್ಲ. ಈ ಪುಟವನ್ನು Chrome ಅಥವಾ Safari ನಲ್ಲಿ ತೆರೆದು ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+  openInChrome: "Chrome ನಲ್ಲಿ ತೆರೆಯಿರಿ",
+  openBrowserTip: "iPhone ನಲ್ಲಿ: ಮೇಲಿನ ಮೆನು ಒತ್ತಿ, ನಂತರ Open in Safari ಒತ್ತಿರಿ.",
+  copyLink: "ಲಿಂಕ್ ಕಾಪಿ ಮಾಡಿ",
+  copied: "ಲಿಂಕ್ ಕಾಪಿ ಆಯಿತು. Chrome ನಲ್ಲಿ ಪೇಸ್ಟ್ ಮಾಡಿ.",
   retry: "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
   scanPrompt: "ಮೊದಲ ಸ್ಟ್ಯಾಂಪ್ ಪಡೆಯಲು ಕೌಂಟರ್‌ನಲ್ಲಿರುವ QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿ.",
   scanPromptSub: "ಮೊದಲ ಬಾರಿ ಮಾತ್ರ: Google ನಿಂದ ಸೈನ್ ಇನ್ ಮಾಡಿ. ನಿಮ್ಮ ಕಾರ್ಡ್ ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಯುತ್ತದೆ.",

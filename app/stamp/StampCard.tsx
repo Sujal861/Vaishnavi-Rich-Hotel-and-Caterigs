@@ -12,12 +12,13 @@ import {
   istParts,
   mealKey,
 } from "@/lib/format";
+import { chromeIntentUrl, isInAppBrowser } from "@/lib/browser";
 import { STRINGS, type Lang } from "@/lib/i18n";
 import { hasPendingSound, playStampSound, unlockAudio } from "@/lib/sound";
 import StampingPress from "./StampingPress";
 import type { AuthUser, StampState } from "@/lib/types";
 
-type Phase = "loading" | "signed_out" | "ready" | "error" | "config";
+type Phase = "loading" | "signed_out" | "ready" | "error" | "config" | "open_browser";
 type Notice = "none" | "added" | "already" | "expired" | "closed" | "redeemed" | "need_scan";
 
 /** The signed card lives in this phone's localStorage, not on the server. */
@@ -71,11 +72,26 @@ export default function StampCard() {
   const [soundHint, setSoundHint] = useState(false);
   const [urlError, setUrlError] = useState<"setup" | "auth" | null>(null);
   const [pressing, setPressing] = useState(false);
+  const [openUrl, setOpenUrl] = useState("");
+  const [chromeHref, setChromeHref] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const startedRef = useRef(false);
   const tokenRef = useRef<string | null>(null);
   const urlErrorRef = useRef<"setup" | "auth" | null>(null);
   const pressingRef = useRef(false);
+  const inAppRef = useRef(false);
+
+  /** Show the "open in Chrome/Safari" screen with the scan link. */
+  const showOpenBrowser = useCallback(() => {
+    const token = tokenRef.current;
+    const base = `${window.location.origin}/stamp`;
+    const target = token ? `${base}?t=${encodeURIComponent(token)}` : base;
+    setOpenUrl(target);
+    setChromeHref(/Android/i.test(navigator.userAgent) ? chromeIntentUrl(target) : "");
+    setCopied(false);
+    setPhase("open_browser");
+  }, []);
 
   const T = STRINGS[lang];
 
@@ -117,6 +133,13 @@ export default function StampCard() {
 
       if (res.status === 401) {
         const loginUrl = typeof json.loginUrl === "string" ? json.loginUrl : "/auth/login";
+        const cameFromScan = Boolean(tokenRef.current) || json.tokenPresent === true;
+        // Google blocks sign-in inside WhatsApp and other app browsers.
+        // Ask the customer to open the same scan link in Chrome or Safari.
+        if (cameFromScan && inAppRef.current) {
+          showOpenBrowser();
+          return;
+        }
         // Came from a QR scan: go straight to Google sign-in, keeping the scan.
         if (tokenRef.current) {
           window.location.replace(`/auth/login?token=${encodeURIComponent(tokenRef.current)}`);
@@ -190,7 +213,7 @@ export default function StampCard() {
       setPhase("error");
     }
     },
-    [],
+    [showOpenBrowser],
   );
 
   // First load: read language, take the QR token from the URL, then call the server.
@@ -210,6 +233,7 @@ export default function StampCard() {
     }
 
     setClientNow(new Date().toISOString());
+    inAppRef.current = isInAppBrowser(navigator.userAgent);
 
     const params = new URLSearchParams(window.location.search);
     const rawError = params.get("error");
@@ -281,6 +305,15 @@ export default function StampCard() {
       /* storage blocked */
     }
     document.documentElement.lang = next;
+  };
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(openUrl);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
   };
 
   const handlePress = () => {
@@ -508,7 +541,16 @@ export default function StampCard() {
                   {T.authError}
                 </p>
               )}
-              <a className="vr-btn vr-btn--primary vr-google" href="/auth/login">
+              <a
+                className="vr-btn vr-btn--primary vr-google"
+                href="/auth/login"
+                onClick={(event) => {
+                  if (inAppRef.current) {
+                    event.preventDefault();
+                    showOpenBrowser();
+                  }
+                }}
+              >
                 <span className="vr-google-mark" aria-hidden="true">
                   G
                 </span>
@@ -522,6 +564,25 @@ export default function StampCard() {
               <li>{T.ruleThree}</li>
             </ul>
           </>
+        )}
+
+        {phase === "open_browser" && (
+          <section className="vr-card">
+            <p className="vr-scan-title">{T.openBrowserTitle}</p>
+            <p className="vr-scan-sub">{T.openBrowserBody}</p>
+            {chromeHref && (
+              <a className="vr-btn vr-btn--primary" href={chromeHref}>
+                {T.openInChrome}
+              </a>
+            )}
+            <button type="button" className="vr-btn vr-btn--small" onClick={() => void handleCopyLink()}>
+              {copied ? T.copied : T.copyLink}
+            </button>
+            <p className="vr-signin-hint">{T.openBrowserTip}</p>
+            <p className="vr-signin-hint" style={{ wordBreak: "break-all" }}>
+              {openUrl}
+            </p>
+          </section>
         )}
 
         {phase === "error" && (
