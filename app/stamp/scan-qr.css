@@ -1,0 +1,243 @@
+/* Scan QR split button (Ruixen UI NeoQRbutton-2 look, plain CSS) and the camera scanner. */
+
+.vr-scan-row {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  margin: 14px 0 6px;
+}
+
+.vr-qrbtn {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.vr-qrbtn__main,
+.vr-qrbtn__icon {
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--on-ink);
+  border: 1px solid var(--accent-deep);
+  background-color: var(--accent);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.3) 0%,
+    rgba(255, 255, 255, 0.05) 46%,
+    rgba(0, 0, 0, 0.18) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: transform 120ms var(--ease), filter 120ms var(--ease);
+}
+
+.vr-qrbtn__main {
+  padding: 11px 22px;
+  border-radius: 10px 0 0 10px;
+  border-right: 1px solid rgba(244, 240, 231, 0.3);
+  font-size: 0.84rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.vr-qrbtn__icon {
+  display: inline-grid;
+  place-items: center;
+  padding: 11px 12px;
+  border-radius: 0 10px 10px 0;
+}
+
+.vr-qrbtn__main:hover,
+.vr-qrbtn__icon:hover {
+  filter: brightness(1.06);
+}
+
+.vr-qrbtn__main:active,
+.vr-qrbtn__icon:active {
+  transform: translateY(1px);
+}
+
+.vr-qrbtn__main:focus-visible,
+.vr-qrbtn__icon:focus-visible {
+  position: relative;
+  z-index: 10;
+  outline: 2px solid var(--accent-deep);
+  outline-offset: 2px;
+}
+
+.vr-qrbtn__main:disabled {
+  opacity: 0.55;
+  cursor: default;
+  filter: none;
+}
+
+/* Glassy QR popover: purple → pink → indigo, blurred, as in NeoQRbutton-2. */
+.vr-qrbtn__pop {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 12rem;
+  min-width: 160px;
+  min-height: 160px;
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.2);
+  background-image: linear-gradient(
+    to top right,
+    rgba(216, 180, 254, 0.75),
+    rgba(251, 207, 232, 0.75),
+    rgba(165, 180, 252, 0.75)
+  );
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  box-shadow:
+    0 10px 15px -3px rgba(216, 180, 254, 0.4),
+    0 4px 6px -4px rgba(216, 180, 254, 0.4);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-50%) scale(0.95);
+  transition:
+    opacity 300ms ease-in-out,
+    transform 300ms ease-in-out,
+    visibility 300ms ease-in-out;
+}
+
+.vr-qrbtn__pop.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) scale(1);
+}
+
+.vr-qrbtn__big {
+  color: #000;
+}
+
+/* ---------- Camera scanner overlay ---------- */
+
+.vr-scanner {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  background: #0b100d;
+  color: var(--on-ink);
+}
+
+.vr-scanner__stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #000;
+}
+
+.vr-scanner__video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vr-scanner__frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(68vw, 300px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgba(244, 240, 231, 0.8);
+  border-radius: 18px;
+  box-shadow: 0 0 0 100vmax rgba(6, 10, 8, 0.55);
+  overflow: hidden;
+}
+
+.vr-scanner__line {
+  position: absolute;
+  top: 10%;
+  left: 8%;
+  right: 8%;
+  height: 3px;
+  border-radius: 999px;
+  background: #7fe0b0;
+  box-shadow: 0 0 12px rgba(127, 224, 176, 0.9);
+  animation: vr-scan-line 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes vr-scan-line {
+  from {
+    top: 10%;
+  }
+  to {
+    top: 88%;
+  }
+}
+
+.vr-scanner__msg {
+  display: grid;
+  gap: 8px;
+  max-width: 300px;
+  padding: 24px;
+  text-align: center;
+}
+
+.vr-scanner__bar {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px 22px;
+  text-align: center;
+  background: #101712;
+}
+
+.vr-scanner__title {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.vr-scanner__sub {
+  font-size: 0.86rem;
+  line-height: 1.4;
+  color: var(--on-ink-soft);
+}
+
+.vr-scanner__cancel {
+  justify-self: center;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 10px 24px;
+  border: 1px solid var(--on-ink-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--on-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vr-scanner__cancel:hover {
+  background: rgba(244, 240, 231, 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vr-scanner__line {
+    animation: none;
+    top: 50%;
+  }
+
+  .vr-qrbtn__pop {
+    transition: none;
+  }
+}

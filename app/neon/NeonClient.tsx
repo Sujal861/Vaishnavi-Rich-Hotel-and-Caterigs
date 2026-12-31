@@ -359,7 +359,7 @@ export default function NeonClient() {
                 itself holds no name or email.
               </p>
               {data.stamp_days.length === 0 ? (
-                <p className="vr-data-empty">No stamps yet. They appear here after the first press.</p>
+                <p className="vr-data-empty">No stamps yet. They appear here after the first scan.</p>
               ) : (
                 <div className="vr-table-wrap">
                   <table className="vr-table">

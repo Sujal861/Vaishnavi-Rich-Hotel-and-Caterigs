@@ -25,7 +25,7 @@ Website and digital stamp card for Vaishnavi Rich Hotel and Caterings, Ballari, 
 
 1. The customer scans the QR on `/counter`. It opens `/stamp?t=<token>`.
 2. First time only: Google sign-in through Neon Auth. The session cookie keeps them signed in.
-3. The page shows an isometric stamping press (react-isokit). The customer presses the palm **CYCLE** button; the ram comes down, the part counter rolls on, and `/api/stamp` adds the stamp (with `press: true`). A scan kept from sign-in gives no stamp until the button is pressed.
+3. The card shows a **Scan QR** button. The customer taps it, points the camera at the counter QR, and `/api/stamp` adds the stamp at once. The isometric stamping press (react-isokit) then plays the press stroke: the ram comes down, the part counter rolls on. A scan kept from Google sign-in prints the stamp when the page loads.
 4. The **stamp card lives on the customer's phone**, in `localStorage`, as a signed token. The signature
    uses a server secret, so the customer cannot add stamps or edit the card. A new phone or cleared browser
    data starts a new card at 0.

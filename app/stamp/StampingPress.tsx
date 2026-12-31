@@ -2,11 +2,11 @@
 
 // Isometric stamping press (react-isokit), the same figure as the isokit demo:
 // a C-frame press with a hydraulic crown, a flat blank on the die, a part
-// counter on the crown, a power unit and a palm button on a pedestal.
-// The customer presses the palm button; the ram comes down, the blank is
-// stamped into a bracket and the counter rolls on by one.
-import { type CSSProperties, useEffect, useId, useState } from "react";
-import { Box, curve, Glow, Plate, Press, path, Ripple } from "react-isokit";
+// counter on the crown and a power unit. The customer scans the counter QR;
+// a stamp from the server makes the ram come down, the blank get stamped
+// into a bracket and the counter roll on by one.
+import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
+import { Box, curve, Glow, Plate, path } from "react-isokit";
 import { Dimension } from "react-isokit/drafting";
 import "react-isokit/styles.css";
 import "./stamping-press.css";
@@ -63,17 +63,6 @@ const HOSE = path(
     28,
   ),
 );
-const PEDESTAL = { x: 118, y: 92, z: 8, w: 30, d: 28, h: 30 };
-const COLLAR = {
-  x: 122,
-  y: 95,
-  z: PEDESTAL.z + PEDESTAL.h,
-  w: 22,
-  d: 22,
-  h: 3,
-};
-const STEM = { x: 128, y: 101, z: COLLAR.z + COLLAR.h, w: 10, d: 10, h: 5 };
-const PALM = { x: 121, y: 94, z: STEM.z + STEM.h, w: 24, d: 24, h: 6 };
 const SCREEN = { x: 8, y: 5, w: 50, h: 16 };
 const COUNTER = {
   x: SCREEN.x + 4,
@@ -202,44 +191,37 @@ function WebAndBackFlange() {
 export default function StampingPress({
   stamps,
   size = 9,
-  onPress,
-  pressing = false,
   hint,
-  pressLabel,
 }: {
   stamps: number;
   size?: number;
-  onPress?: () => void;
-  pressing?: boolean;
   hint?: string;
-  pressLabel?: string;
 }) {
   const count = Math.max(0, Math.min(99, stamps));
   const [shown, setShown] = useState<Shown>({ count, from: count });
   const [pulse, setPulse] = useState(0);
+  const prevCount = useRef(count);
   const clip = useId().replace(/[^\w-]/g, "");
 
-  // When the server adds a stamp, roll the counter from the old number.
+  // When the server adds a stamp, roll the counter from the old number and
+  // replay the press stroke.
   useEffect(() => {
-    setShown((prev) => (prev.count === count ? prev : { count, from: prev.count }));
+    if (prevCount.current === count) return;
+    const from = prevCount.current;
+    prevCount.current = count;
+    setShown({ count, from });
+    if (count > from) setPulse((p) => p + 1);
   }, [count]);
 
-  const press = () => {
-    // The ram strokes right away; the card stamp comes from the server.
-    setPulse((p) => p + 1);
-    onPress?.();
-  };
-
   const untouched = pulse === 0 && count === 0;
-  const animating = pulse > 0 || pressing;
-  const struck = !untouched;
+  const animating = pulse > 0;
   const bracketOnDie = count > 0;
 
   return (
     <Plate
       fig="Stamp card"
       name="Stamping press"
-      hint={hint ?? "Press the palm button"}
+      hint={hint ?? "Scan the QR at the counter"}
       readout={untouched ? "ready" : `${count} of ${size} · ok`}
       className="fig-stamping-press"
       style={TIMING}
@@ -256,7 +238,7 @@ export default function StampingPress({
       ]}
       aspect={1.15}
       data-demo="press"
-      label="A hydraulic stamping press: a C-frame with a cylinder on its crown, a ram over a die set with a flat blank on it, a stroke counter on the crown, a hydraulic power unit, and a palm button on a pedestal. Press the palm button to stamp your card."
+      label="A hydraulic stamping press: a C-frame with a cylinder on its crown, a ram over a die set, a stroke counter on the crown and a hydraulic power unit. It stamps your card after you scan the counter QR."
     >
       <Box
         {...BASE}
@@ -534,53 +516,6 @@ export default function StampingPress({
       />
       <Box {...FITTING} r={2} />
       <path className="ik-line" d={HOSE} />
-
-      <Box
-        {...PEDESTAL}
-        r={5}
-        front={
-          <>
-            <text className="ik-label sp-tag" x={5} y={10}>
-              CYCLE
-            </text>
-            <path className="ik-detail" d={`M5 15h${PEDESTAL.w - 10}`} />
-          </>
-        }
-        side={<path className="ik-detail" d={`M5 6h${PEDESTAL.d - 10}`} />}
-      />
-      <Box {...COLLAR} r={COLLAR.w / 2} />
-      {untouched ? (
-        <Ripple
-          x={PALM.x}
-          y={PALM.y}
-          z={COLLAR.z + COLLAR.h}
-          w={PALM.w}
-          d={PALM.d}
-          r={PALM.w / 2}
-        />
-      ) : null}
-      <Press
-        label={pressLabel ?? "Press the palm button to stamp your card"}
-        material="plastic"
-        onPress={press}
-        data-hot={untouched}
-      >
-        <g>
-          <Box {...STEM} r={STEM.w / 2} />
-          <Box
-            {...PALM}
-            r={PALM.w / 2}
-            top={
-              <circle
-                className="ik-detail"
-                cx={PALM.w / 2}
-                cy={PALM.d / 2}
-                r={7}
-              />
-            }
-          />
-        </g>
-      </Press>
       <Dimension
         from={[PUNCH.x + PUNCH.w, PUNCH.y + PUNCH.d, SEAT + 2]}
         to={[PUNCH.x + PUNCH.w, PUNCH.y + PUNCH.d, PUNCH.z]}

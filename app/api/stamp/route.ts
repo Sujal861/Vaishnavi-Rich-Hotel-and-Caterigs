@@ -19,18 +19,19 @@ export const dynamic = "force-dynamic";
  * customer's phone in a signed token (sent as `card`), so the database keeps
  * no card or personal data.
  * - no QR token: returns the customer's card state
- * - valid counter QR token: prints one stamp (rules checked at scan time)
+ * - valid counter QR token (sent by the in-page scanner, or kept in the
+ *   pending_scan cookie from Google sign-in): prints one stamp at once
+ *   (rules checked at scan time)
  * - wrong QR token: returns qr_expired
  * - not signed in: returns 401 with the Google sign-in link
  */
 export async function POST(request: Request) {
-  let body: { token?: unknown; card?: unknown; press?: unknown } = {};
+  let body: { token?: unknown; card?: unknown } = {};
   try {
-    body = (await request.json()) as { token?: unknown; card?: unknown; press?: unknown };
+    body = (await request.json()) as { token?: unknown; card?: unknown };
   } catch {
     body = {};
   }
-  const pressed = body?.press === true;
 
   const bodyToken =
     typeof body?.token === "string" && body.token.trim()
@@ -40,8 +41,8 @@ export async function POST(request: Request) {
 
   const cookieStore = await cookies();
   const pendingToken = cookieStore.get("pending_scan")?.value ?? null;
-  // A scan saved at Google sign-in only counts when the customer presses the button.
-  const token = bodyToken ?? (pressed ? pendingToken : null);
+  // A scan kept from Google sign-in prints the stamp as soon as the page loads.
+  const token = bodyToken ?? pendingToken;
   const now = getNow(request);
   const nowIso = now.toISOString();
 

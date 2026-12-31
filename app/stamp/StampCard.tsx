@@ -15,11 +15,27 @@ import {
 import { chromeIntentUrl, isInAppBrowser } from "@/lib/browser";
 import { STRINGS, type Lang } from "@/lib/i18n";
 import { hasPendingSound, playStampSound, unlockAudio } from "@/lib/sound";
+import QrScanner from "./QrScanner";
+import ScanQrButton from "./ScanQrButton";
 import StampingPress from "./StampingPress";
 import type { AuthUser, StampState } from "@/lib/types";
 
 type Phase = "loading" | "signed_out" | "ready" | "error" | "config" | "open_browser";
-type Notice = "none" | "added" | "already" | "expired" | "closed" | "redeemed" | "need_scan";
+type Notice = "none" | "added" | "already" | "expired" | "closed" | "redeemed";
+
+/** The counter QR holds https://<site>/stamp?t=<token>. Read the token from it. */
+function tokenFromQr(text: string): string | null {
+  const raw = text.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (!/\/stamp\/?$/.test(url.pathname)) return null;
+    const token = url.searchParams.get("t");
+    return token && /^[A-Za-z0-9_-]{16,64}$/.test(token) ? token : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The signed card lives in this phone's localStorage, not on the server. */
 const CARD_KEY = "vr_card";
@@ -71,7 +87,8 @@ export default function StampCard() {
   const [redeeming, setRedeeming] = useState(false);
   const [soundHint, setSoundHint] = useState(false);
   const [urlError, setUrlError] = useState<"setup" | "auth" | null>(null);
-  const [pressing, setPressing] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [openUrl, setOpenUrl] = useState("");
   const [chromeHref, setChromeHref] = useState("");
   const [copied, setCopied] = useState(false);
@@ -79,7 +96,7 @@ export default function StampCard() {
   const startedRef = useRef(false);
   const tokenRef = useRef<string | null>(null);
   const urlErrorRef = useRef<"setup" | "auth" | null>(null);
-  const pressingRef = useRef(false);
+  const scanningRef = useRef(false);
   const inAppRef = useRef(false);
 
   /** Show the "open in Chrome/Safari" screen with the scan link. */
@@ -96,15 +113,14 @@ export default function StampCard() {
   const T = STRINGS[lang];
 
   const run = useCallback(
-    async (token: string | null, options?: { press?: boolean; keepView?: boolean }) => {
+    async (token: string | null, options?: { keepView?: boolean }) => {
     const text = STRINGS[langRef.current];
-    const press = options?.press === true;
     if (!options?.keepView) {
       setPhase("loading");
       setErrorText("");
     }
 
-    if (urlErrorRef.current === "setup" && !press) {
+    if (urlErrorRef.current === "setup" && !token) {
       setErrorText(text.setupError);
       setPhase("config");
       return;
@@ -117,7 +133,6 @@ export default function StampCard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(token ? { token } : {}),
-          ...(press ? { press: true } : {}),
           ...(savedCard ? { card: savedCard } : {}),
         }),
         cache: "no-store",
@@ -175,7 +190,7 @@ export default function StampCard() {
       const reason = json.reason;
 
       if (json.ok) {
-        if (press) tokenRef.current = null;
+        tokenRef.current = null;
         const index = state.card.stamps - 1;
         setNewStampIndex(index >= 0 ? index : null);
         setPulseKey((key) => key + 1);
@@ -201,12 +216,12 @@ export default function StampCard() {
         setNotice("none");
         setCelebrate(true);
       } else if (reason === "no_scan") {
-        setNotice(press ? "need_scan" : "none");
-        setCelebrate(press && state.card.status === "complete");
+        setNotice("none");
+        setCelebrate(false);
       } else {
-        // closed, or a normal page load while closed
+        // closed
         setNotice("closed");
-        setCelebrate(state.card.status === "complete" && reason === "no_scan");
+        setCelebrate(false);
       }
     } catch {
       setErrorText(STRINGS[langRef.current].networkError);
@@ -256,7 +271,7 @@ export default function StampCard() {
     }
 
     tokenRef.current = token;
-    void run(null);
+    void run(token);
   }, [run]);
 
   // Browsers block sound until the first tap. Play the waiting sound on that tap.
@@ -316,19 +331,27 @@ export default function StampCard() {
     }
   };
 
-  const handlePress = () => {
-    if (phase !== "ready" || pressingRef.current) return;
-    pressingRef.current = true;
-    setPressing(true);
-    setNotice("none");
-    setRedeemError(null);
-    unlockAudio();
-    window.setTimeout(() => {
-      pressingRef.current = false;
-      setPressing(false);
-    }, 900);
-    void run(tokenRef.current, { press: true, keepView: true });
-  };
+  /** A QR from the in-page scanner: a good counter QR adds the stamp at once. */
+  const handleScanned = useCallback(
+    (text: string): boolean => {
+      const token = tokenFromQr(text);
+      if (!token) return false;
+      if (scanningRef.current) return true;
+      scanningRef.current = true;
+      setScanOpen(false);
+      setScanning(true);
+      setNotice("none");
+      setRedeemError(null);
+      unlockAudio();
+      tokenRef.current = token;
+      void run(token, { keepView: true }).finally(() => {
+        scanningRef.current = false;
+        setScanning(false);
+      });
+      return true;
+    },
+    [run],
+  );
 
   const handleRedeem = async () => {
     if (!card?.redeem_code || redeeming) return;
@@ -459,15 +482,6 @@ export default function StampCard() {
               </div>
             )}
 
-            {notice === "need_scan" && (
-              <div className="vr-banner vr-banner--warn" role="status">
-                <span className="vr-banner-icon" aria-hidden="true">
-                  ⌗
-                </span>
-                <p className="vr-banner-title">{T.needScan}</p>
-              </div>
-            )}
-
             {notice === "already" && (
               <div className="vr-banner vr-banner--warn" role="status">
                 <span className="vr-banner-icon" aria-hidden="true">
@@ -594,7 +608,7 @@ export default function StampCard() {
             <button
               type="button"
               className="vr-btn vr-btn--primary"
-              onClick={() => void run(tokenRef.current, { press: Boolean(tokenRef.current) })}
+              onClick={() => void run(tokenRef.current)}
             >
               {T.retry}
             </button>
@@ -645,14 +659,19 @@ export default function StampCard() {
               <span>{T.ruleThree}</span>
             </p>
 
+            <div className="vr-scan-row">
+              <ScanQrButton
+                label={scanning ? T.pressingHint : T.scanQr}
+                onScan={() => setScanOpen(true)}
+                disabled={scanning}
+              />
+            </div>
+
             <div className="vr-press">
               <StampingPress
                 stamps={stamps}
                 size={size}
-                onPress={handlePress}
-                pressing={pressing}
-                hint={pressing ? T.pressingHint : T.pressHint}
-                pressLabel={T.pressButton}
+                hint={scanning ? T.pressingHint : T.pressHint}
               />
             </div>
 
@@ -721,6 +740,21 @@ export default function StampCard() {
           <a href="/">{T.backToSite}</a>
         </footer>
       </div>
+
+      {scanOpen && (
+        <QrScanner
+          labels={{
+            scanTitle: T.scanTitle,
+            scanSub: T.scanSub,
+            scanCancel: T.scanCancel,
+            scanInvalid: T.scanInvalid,
+            scanCameraError: T.scanCameraError,
+            scanSecure: T.scanSecure,
+          }}
+          onResult={handleScanned}
+          onClose={() => setScanOpen(false)}
+        />
+      )}
 
       {showOverlay && card && user && (
         <div

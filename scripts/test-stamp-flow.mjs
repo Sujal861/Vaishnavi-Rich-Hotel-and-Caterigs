@@ -487,12 +487,10 @@ async function main() {
     const presser = await loginCustomer("presser@example.com", "Presser");
     const pressNow = ist("2027-01-04", "10:00:00");
     presser.cookies.pending_scan = await freshToken(pressNow);
-    const loadOnly = await presser.json("/api/stamp", { method: "POST", body: {}, now: pressNow });
-    check("A scan kept from sign-in gives no stamp until the button is pressed", loadOnly.data?.ok === false && loadOnly.data?.reason === "no_scan" && loadOnly.data?.state?.card?.stamps === 0);
-    const pressed = await presser.json("/api/stamp", { method: "POST", body: { press: true }, now: pressNow });
-    check("Pressing the button prints the stamp from the kept scan", pressed.data?.ok === true && pressed.data?.reason === "stamped" && pressed.data?.state?.card?.stamps === 1);
-    const pressedAgain = await presser.json("/api/stamp", { method: "POST", body: { press: true }, now: pressNow });
-    check("Pressing again the same day gives no second stamp", pressedAgain.data?.ok === false && pressedAgain.data?.reason === "already_stamped" && pressedAgain.data?.state?.card?.stamps === 1);
+    const keptScan = await presser.json("/api/stamp", { method: "POST", body: {}, now: pressNow });
+    check("A scan kept from sign-in prints the stamp on page load", keptScan.data?.ok === true && keptScan.data?.reason === "stamped" && keptScan.data?.state?.card?.stamps === 1);
+    const keptAgain = await presser.json("/api/stamp", { method: "POST", body: {}, now: pressNow });
+    check("Loading again the same day gives no second stamp", keptAgain.data?.ok === false && keptAgain.data?.reason === "already_stamped" && keptAgain.data?.state?.card?.stamps === 1);
 
     const loggedOut = await asha.json("/api/test/logout", { method: "POST", body: {} });
     const afterLogout = await asha.json("/api/stamp", { method: "POST", body: {}, now: ist("2026-12-26", "10:00:00") });
