@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://sujal861.github.io/Vaishnavi-Rich-Hotel-and-Caterigs/sitemap.xml
+Sitemap: https://vaishnavi-rich-hotel-and-caterigs-nine.vercel.app/sitemap.xml
